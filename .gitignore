@@ -5,6 +5,8 @@ coverage/
 playwright-report/
 test-results/
 *.tsbuildinfo
+/next-env.d.ts
+/src/generated/
 
 .env
 .env.*

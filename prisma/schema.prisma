@@ -1,0 +1,14 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model Report {
+  id        String   @id @default(uuid()) @db.Uuid
+  snapshot  Json
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+}

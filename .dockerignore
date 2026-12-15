@@ -1,0 +1,14 @@
+.git
+.github
+.env
+.env.*
+node_modules
+.next
+src/generated
+coverage
+test-results
+playwright-report
+*.tsbuildinfo
+*.gguf
+README.md
+*_LOG.md
