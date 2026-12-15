@@ -1,1 +1,70 @@
 @import "tailwindcss";
+
+:root {
+  color-scheme: light;
+  --paper: #f6f6f0;
+  --ink: #171e18;
+  --muted: #535e53;
+  --line: #d9ded3;
+  --green: #234c34;
+  --lime: #d5ed94;
+  --mono: ui-monospace, SFMono-Regular, Consolas, monospace;
+}
+
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: system-ui, sans-serif;
+}
+
+.container { width: min(100% - 3rem, 1060px); margin-inline: auto; }
+.site-header { border-bottom: 1px solid var(--line); }
+.brand { display: flex; min-height: 66px; align-items: center; gap: 11px; font-size: 1rem; font-weight: 760; letter-spacing: -.03em; }
+.brand-mark { display: grid; place-items: center; width: 29px; height: 29px; border-radius: 7px; background: var(--green); color: var(--lime); font-size: 1.18rem; }
+.intro { padding-block: clamp(2rem, 5vw, 3.75rem) clamp(1.75rem, 4vw, 2.75rem); }
+.intro h1 { max-width: 18ch; margin: 0; font-size: clamp(2.1rem, 6vw, 4rem); line-height: 1.04; font-weight: 760; letter-spacing: -.065em; }
+.intro p { margin: .8rem 0 0; font-size: 1rem; line-height: 1.55; color: var(--muted); }
+.worksheet { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); align-items: start; gap: clamp(1.25rem, 4vw, 2.6rem); padding-bottom: 3.5rem; }
+.section-heading, .workload-heading, .form-actions { display: flex; align-items: center; justify-content: space-between; gap: .65rem; flex-wrap: wrap; }
+.section-heading { margin-bottom: .65rem; }
+.section-heading h2 { margin: 0; font-size: 1.2rem; font-weight: 730; letter-spacing: -.035em; }
+.workload { min-width: 0; background: #fff; border: 1px solid var(--line); border-radius: 14px; margin: 0 0 .75rem; padding: clamp(.85rem, 3vw, 1.35rem); }
+.workload-heading { margin-bottom: 1rem; }
+.workload-heading h3 { margin: 0; font-size: .94rem; font-weight: 720; }
+.workload-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .95rem .85rem; }
+.field { display: flex; min-width: 0; flex-direction: column; gap: .3rem; }
+.field label { font-size: .83rem; font-weight: 600; line-height: 1.35; }
+.field input, .field select { width: 100%; min-width: 0; min-height: 44px; padding: .58rem .68rem; color: var(--ink); background: #fff; border: 1px solid #a7b1a4; border-radius: 7px; font-size: .9rem; }
+.field input::placeholder { color: #657165; }
+.field [aria-invalid="true"] { border-color: #a42c24; }
+.unit-input { position: relative; }
+.unit-input input { padding-right: 3.15rem; }
+.unit-input span { position: absolute; inset-inline-end: .65rem; top: 50%; transform: translateY(-50%); font-family: var(--mono); font-size: .7rem; color: var(--muted); pointer-events: none; }
+.unit-input input::-webkit-inner-spin-button, .unit-input input::-webkit-outer-spin-button { appearance: none; margin: 0; }
+.unit-input input[type="number"] { appearance: textfield; }
+.field-error { color: #9a201c; font-size: .8rem; line-height: 1.35; }
+.form-error { margin: .5rem 0; }
+.text-button { min-height: 36px; padding-inline: .15rem; color: var(--green); font-size: .85rem; font-weight: 680; cursor: pointer; }
+.text-button:hover { text-decoration: underline; }
+.text-button.remove { color: var(--muted); }
+.button { min-height: 44px; display: inline-flex; align-items: center; justify-content: center; gap: .75rem; border: 1px solid var(--green); border-radius: 8px; padding: .6rem .95rem; font-size: .88rem; font-weight: 680; cursor: pointer; }
+.button:disabled { opacity: .55; cursor: default; }
+.button.secondary { color: var(--green); }
+.button.secondary:hover:not(:disabled) { background: #e9eee3; }
+.button.primary { background: var(--green); color: #fff; }
+.button.primary:hover { background: #173b27; }
+:focus-visible { outline: 2px solid #427441; outline-offset: 3px; }
+.report { position: sticky; top: 1rem; min-width: 0; padding: clamp(1.2rem, 3vw, 1.8rem); border-radius: 14px; background: #1b3528; color: #f1f7ee; }
+.report h2 { margin: 0; font-size: 1rem; font-weight: 700; }
+.report p { margin-top: .6rem; font-size: .88rem; line-height: 1.65; color: #cbddcc; }
+
+@media (max-width: 760px) {
+  .worksheet { grid-template-columns: 1fr; }
+  .report { position: static; }
+}
+
+@media (max-width: 420px) {
+  .container { width: calc(100% - 1.75rem); }
+  .workload-fields { grid-template-columns: 1fr; }
+}
