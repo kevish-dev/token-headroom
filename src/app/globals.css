@@ -58,6 +58,22 @@ body {
 .report { position: sticky; top: 1rem; min-width: 0; padding: clamp(1.2rem, 3vw, 1.8rem); border-radius: 14px; background: #1b3528; color: #f1f7ee; }
 .report h2 { margin: 0; font-size: 1rem; font-weight: 700; }
 .report p { margin-top: .6rem; font-size: .88rem; line-height: 1.65; color: #cbddcc; }
+.report .report-total { display: flex; align-items: baseline; flex-wrap: wrap; gap: .1rem .65rem; margin: .45rem 0 .8rem; }
+.report-total strong { font-size: clamp(1.7rem, 4vw, 2.9rem); font-weight: 710; letter-spacing: -.057em; line-height: 1.15; color: var(--lime); overflow-wrap: anywhere; }
+.report-total span { font-size: .75rem; }
+.spend-bar { border-radius: 3px; height: 6px; background: #8bb9a0; overflow: hidden; }
+.spend-bar div { height: 100%; background: var(--lime); }
+.cost-totals { margin: .65rem 0 .95rem; }
+.cost-totals div, .report-lines li { display: flex; justify-content: space-between; align-items: baseline; gap: .65rem; }
+.cost-totals div { padding-block: .22rem; font-size: .82rem; }
+.cost-totals dt { color: #cbddcc; }
+.cost-totals dd, .report-lines strong { margin: 0; font-variant-numeric: tabular-nums; }
+.report-lines { padding: .3rem 0 0; margin: 0; list-style: none; border-top: 1px solid #52735f; }
+.report-lines li { padding-block: .38rem; font-size: .85rem; }
+.report-lines a { text-decoration: underline; text-decoration-color: #a2b4a7; text-underline-offset: 3px; }
+.report-lines a:focus-visible, .report h2:focus-visible { outline-color: var(--lime); }
+.report-lines span { display: block; margin-top: .15rem; color: #cbddcc; font-size: .73rem; }
+.report .price-note { margin: .75rem 0 0; color: #cbddcc; font-size: .73rem; line-height: 1.5; }
 
 @media (max-width: 760px) {
   .worksheet { grid-template-columns: 1fr; }
