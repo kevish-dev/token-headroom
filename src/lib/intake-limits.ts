@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { z } from "zod";
 import { findModel } from "./catalog";
 
+export const intakeModelId = "groq-gpt-oss-20b";
 export const maxCompletionTokens = 2_048;
 const tenMinutes = 10 * 60 * 1_000;
 const ledgerSchema = z.strictObject({
@@ -19,7 +20,7 @@ function dailyBudgetMicroUsd() {
 }
 
 async function charge(directory: string, day: number, promptBytes: number) {
-  const rates = findModel("groq-gpt-oss-20b")?.rates;
+  const rates = findModel(intakeModelId)?.rates;
   if (!rates || !Number.isSafeInteger(promptBytes) || promptBytes <= 0) return false;
 
   // One token per UTF-8 byte of the serialized payload, plus chat template

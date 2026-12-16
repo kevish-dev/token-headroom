@@ -1,20 +1,8 @@
 import { z } from "zod";
 import { catalog, findModel, fitsModel, providers } from "./catalog";
+import { tasks, qualityRequirements } from "./registry/schema";
 
-export const tasks = {
-  chat: "Chat",
-  classification: "Classification / extraction",
-  summarisation: "Summarisation",
-  code: "Code generation",
-  rag: "RAG / Q&A",
-  agentic: "Agentic / multi-step",
-};
-
-export const qualityRequirements = {
-  frontier: "Must stay frontier",
-  adequate: "Good enough is fine",
-  cheapest: "Cheapest that works",
-};
+export { tasks, qualityRequirements };
 
 export const maxWorkloads = 20;
 export const workloadFields = [
@@ -37,7 +25,8 @@ function numberField(label: string, rule: z.ZodNumber) {
     .pipe(rule);
 }
 
-export const tokenAverage = z.number().min(0).max(1_000_000, "Enter up to 1,000,000 tokens.");
+const maxTokens = Math.max(...catalog.map(({ limits }) => limits.input ?? limits.context ?? 0));
+export const tokenAverage = z.number().min(0).max(maxTokens, "Token count exceeds the registered model limits.");
 export const workloadPercent = z.number().min(0).max(100, "Enter a percentage from 0 to 100.");
 export const monthlyRequestCount = z.number().int("Enter a whole request count.")
   .min(1, "Enter at least 1 request.").max(1_000_000_000, "Enter up to 1 billion requests.");

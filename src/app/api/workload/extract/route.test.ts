@@ -3,7 +3,10 @@ import { reserveIntake } from "@/lib/intake-limits";
 import { intakeInputLimit } from "@/lib/intake";
 import { POST } from "./route";
 
-vi.mock("@/lib/intake-limits", () => ({ maxCompletionTokens: 2_048, reserveIntake: vi.fn() }));
+vi.mock("@/lib/intake-limits", async (importOriginal) => ({
+  ...await importOriginal<typeof import("@/lib/intake-limits")>(),
+  reserveIntake: vi.fn(),
+}));
 
 const description = "We have 40k support requests a month.";
 const headers = { "Content-Type": "application/json", "X-Real-IP": "192.0.2.1" };

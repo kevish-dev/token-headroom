@@ -2,7 +2,7 @@
 
 import type { ReactNode } from "react";
 import { useFormContext } from "react-hook-form";
-import { catalog, providers } from "@/lib/catalog";
+import { modelsForProvider, providers } from "@/lib/catalog";
 import { qualityRequirements, tasks, type WorkloadDraft, type WorkloadField } from "@/lib/workloads";
 
 const numbers = {
@@ -25,7 +25,7 @@ export function WorkloadFields({ row, index, onDuplicate, onDelete }: RowProps) 
   const path = `workloads.${index}` as const;
   const rowErrors = errors.workloads?.[index];
   const isAI = row.source === "ai";
-  const models = catalog.filter((model) => model.provider === row.provider);
+  const models = row.provider ? modelsForProvider(row.provider) : [];
 
   function edit(field: WorkloadField) {
     if (field === "provider") setValue(`${path}.modelId`, "", { shouldDirty: true });

@@ -1,7 +1,7 @@
 import { z } from "zod";
-import { catalog } from "./catalog";
+import { catalog, getModel } from "./catalog";
 import { extractionLine, intakeLineLimit } from "./intake";
-import { maxCompletionTokens } from "./intake-limits";
+import { intakeModelId, maxCompletionTokens } from "./intake-limits";
 
 export const intakePrompt = [
   "Extract LLM API workloads from the user's description into the supplied JSON schema.",
@@ -14,8 +14,9 @@ export const intakePrompt = [
   "repeatedPrefix is the percent of input tokens shared across requests. batchableShare is the percent of requests that can wait 24 hours. Use 0–100 for both.",
   "Use null for unknown values, including percentages, task and quality. Never invent volumes, model versions or token counts.",
   "List each inferred or converted field once in inferredFields. Omit unknown fields from this list. Never estimate costs or recommend models.",
-  "Catalog (ID, provider, model):",
-  catalog.map((model) => `${model.id} | ${model.provider} | ${model.name}`).join("\n"),
+  "Match names or API IDs, but return only the first column as modelId and the second as provider.",
+  "Catalog (registry ID, provider, model, host, API ID):",
+  catalog.map((model) => [model.id, model.provider, model.name, model.host ?? model.provider, model.apiId].join(" | ")).join("\n"),
 ].join("\n");
 
 const schema = z.toJSONSchema(z.strictObject({ workloads: z.array(extractionLine) }), { target: "draft-07" });
@@ -28,7 +29,7 @@ export const responseFormat = {
 
 export function groqRequestBody(description: string) {
   return JSON.stringify({
-    model: "openai/gpt-oss-20b",
+    model: getModel(intakeModelId).apiId,
     messages: [{ role: "system", content: intakePrompt }, { role: "user", content: description }],
     temperature: 0,
     reasoning_effort: "low",
