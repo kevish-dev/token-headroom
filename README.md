@@ -16,6 +16,8 @@ Open [the worksheet](http://localhost:3000). **Load example** fills two workload
 
 Prisma stores app tables in the `token_headroom` schema, outside Supabase’s default Data API. Keep the database connection strings server-side. For Supabase connections, the app and Prisma migrations verify TLS using the [Supabase production CA](https://github.com/supabase/cli/blob/develop/apps/cli/src/command-internal/supabase-ca-templates/prod-ca-2021.ts) in `certs/`. To use a CA supplied by your Supabase project, add its absolute path as `sslrootcert` in the relevant connection URL. The [health endpoint](http://localhost:3000/api/health) checks that Prisma can query the migrated `Report` table.
 
+Run `npm run db:status` to check pending migrations. On macOS, both migration commands use a temporary Unix socket for Prisma and verify the upstream Supabase connection with Node’s TLS client.
+
 ### Plain-English intake
 
 Install [llama.cpp](https://github.com/ggml-org/llama.cpp) on the same machine as Next.js and start the native server in a separate terminal. The first run downloads the model.

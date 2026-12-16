@@ -12,7 +12,8 @@
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "postinstall": "prisma generate",
-    "db:deploy": "prisma migrate deploy",
+    "db:deploy": "node scripts/prisma-migrate.mjs deploy",
+    "db:status": "node scripts/prisma-migrate.mjs status",
     "test": "vitest run"
   },
   "dependencies": {
