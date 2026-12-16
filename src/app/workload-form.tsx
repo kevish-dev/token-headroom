@@ -40,7 +40,7 @@ export function WorkloadForm({ onEstimate, onEdit }: WorkloadFormProps) {
     resolver: zodResolver(worksheetSchema),
   });
   const { control, getValues, handleSubmit, reset, formState: { errors } } = form;
-  const { fields, append, insert, remove } = useFieldArray({ control, name: "workloads" });
+  const { fields, append, insert, remove } = useFieldArray({ control, name: "workloads", keyName: "formKey" });
   const rows = useWatch({ control, name: "workloads" });
   const blank = rows.length === 1 && isEmptyWorkload(rows[0]);
   const full = fields.length >= maxWorkloads;
@@ -71,8 +71,9 @@ export function WorkloadForm({ onEstimate, onEdit }: WorkloadFormProps) {
             ? <button className="text-button" type="button" onClick={() => reset({ workloads: examples() })}>Load example <span aria-hidden="true">↗</span></button>
             : <span className="draft-note">{fields.length} / {maxWorkloads}{canSave && " · Saved on this device"}</span>}
         </div>
+        {/* On insert, the watched array can still be in its old order for one render. */}
         {fields.map((item, index) => (
-          <WorkloadFields key={item.id} row={rows[index] ?? item} index={index}
+          <WorkloadFields key={item.formKey} row={rows[index]?.id === item.id ? rows[index] : item} index={index}
             onDuplicate={full ? undefined : () => insert(index + 1, duplicateWorkload(getValues(`workloads.${index}`)))}
             onDelete={() => fields.length === 1
               ? reset({ workloads: [emptyWorkload(crypto.randomUUID())] })

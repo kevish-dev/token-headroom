@@ -97,7 +97,7 @@ export function WorkloadFields({ row, index, onDuplicate, onDelete }: RowProps) 
           </select>,
         )}
         {field("modelId", "Current model",
-          <select {...attributes("modelId")} disabled={!row.provider}>
+          <select {...attributes("modelId")} value={row.modelId} disabled={!row.provider}>
             <option value="">{row.provider ? "Choose a model" : "Select provider first"}</option>
             {models.map((model) => <option key={model.id} value={model.id}>{model.name}</option>)}
           </select>,

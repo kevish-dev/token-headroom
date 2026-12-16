@@ -15,8 +15,21 @@ describe("workload form validation", () => {
     expect(workloadFormSchema.parse([draft])[0]).toMatchObject({ inputTokens: 1.5, outputTokens: 0, batchableShare: 0 });
   });
 
+  it("rejects empty arrays, duplicate IDs and more than 20 workloads", () => {
+    expect(workloadFormSchema.safeParse([]).success).toBe(false);
+    expect(workloadFormSchema.safeParse([draft, draft]).success).toBe(false);
+    const rows = Array.from({ length: 21 }, () => ({ ...draft, id: crypto.randomUUID() }));
+    expect(workloadFormSchema.safeParse(rows).success).toBe(false);
+    expect(workloadFormSchema.safeParse(rows.slice(1)).success).toBe(true);
+  });
+
   it.each([
     { modelId: "unlisted-model" },
+    { provider: "Groq" },
+    { task: "" },
+    { quality: "" },
+    { batchableShare: "" },
+    { outputTokens: "128001" },
     { monthlyRequests: "" },
     { monthlyRequests: "1.5" },
     { inputTokens: "0", outputTokens: "0" },
