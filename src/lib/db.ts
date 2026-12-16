@@ -1,6 +1,7 @@
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "@/generated/prisma/client";
 import { databaseSchema } from "./db-schema";
+import { withSupabaseTls } from "./supabase-tls";
 
 const database = globalThis as typeof globalThis & { tokenHeadroomDb?: PrismaClient };
 
@@ -10,7 +11,7 @@ export function getDb() {
 
   database.tokenHeadroomDb ??= new PrismaClient({
     adapter: new PrismaPg(
-      { connectionString, connectionTimeoutMillis: 3_000 },
+      { connectionString: withSupabaseTls(connectionString, "pg").toString(), connectionTimeoutMillis: 3_000 },
       { schema: databaseSchema },
     ),
   });

@@ -14,7 +14,7 @@ npm run dev
 
 Open [the worksheet](http://localhost:3000). **Load example** fills two workloads with a combined expected baseline of **$560/month**. Then select **Calculate spend** to compare the baseline and projected savings. Edits are saved in your browser.
 
-Prisma stores app tables in the `token_headroom` schema, outside Supabase’s default Data API. Keep the database connection strings server-side. The [health endpoint](http://localhost:3000/api/health) checks that Prisma can query the migrated `Report` table.
+Prisma stores app tables in the `token_headroom` schema, outside Supabase’s default Data API. Keep the database connection strings server-side. For Supabase connections, the app and Prisma migrations verify TLS using the [Supabase production CA](https://github.com/supabase/cli/blob/develop/apps/cli/src/command-internal/supabase-ca-templates/prod-ca-2021.ts) in `certs/`. To use a CA supplied by your Supabase project, add its absolute path as `sslrootcert` in the relevant connection URL. The [health endpoint](http://localhost:3000/api/health) checks that Prisma can query the migrated `Report` table.
 
 ### Plain-English intake
 
