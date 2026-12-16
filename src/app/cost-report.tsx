@@ -3,6 +3,7 @@ import { tierNames } from "@/lib/model-tiers";
 import { cacheHitShare, committedDiscount, leverNames, routingShare, type optimizeWorkloads } from "@/lib/optimizer";
 import { tasks } from "@/lib/workloads";
 import type Decimal from "decimal.js";
+import { Table, TableCell, TableHead } from "./comparison-table";
 
 type Report = ReturnType<typeof optimizeWorkloads>;
 
@@ -37,7 +38,16 @@ function tradeOff(line: Report["lines"][number], tier: number) {
 }
 
 export function CostReport({ result }: { result: Report | null }) {
-  if (!result) return <p>Calculate spend to see your costs and savings.</p>;
+  if (!result) return (
+    <div className="report-empty">
+      <p>Add a workload and calculate spend to compare your current bill with optimized costs.</p>
+      <dl className="cost-totals">
+        <div><dt>Current</dt><dd aria-label="Pending">—</dd></div>
+        <div><dt>Optimized monthly spend</dt><dd aria-label="Pending">—</dd></div>
+        <div><dt>Estimated annual savings</dt><dd aria-label="Pending">—</dd></div>
+      </dl>
+    </div>
+  );
 
   return (
     <>
@@ -84,7 +94,7 @@ export function ReportDetails({ result }: { result: Report }) {
       </div>
       {result.lines.map((line, index) => (
         <article className="line-detail" key={line.workload.id}>
-          <h3>Workload {index + 1} <span>· {tasks[line.workload.task]}</span></h3>
+          <h3>Workload {index + 1} <span>({tasks[line.workload.task]})</span></h3>
           <p className="line-price">
             <a href={line.model.pricingUrl} target="_blank" rel="noreferrer">{line.model.name}</a>
             {" · "}{money(line.monthlyUsd)} → <strong>{money(line.chosen.monthlyUsd)} / month</strong>
@@ -101,15 +111,21 @@ export function ReportDetails({ result }: { result: Report }) {
           )}
           <h4>Switch options</h4>
           {line.options.length ? (
-            <ul className="model-options">
-              {line.options.map((option) => (
-                <li key={option.model.id}>
-                  <div><a href={option.model.pricingUrl} target="_blank" rel="noreferrer">{option.model.name}</a><span>{tierNames[option.tier]}</span></div>
-                  <strong>{money(option.monthlyUsd)} / mo</strong>
-                  <p>{tradeOff(line, option.tier)}</p>
-                </li>
-              ))}
-            </ul>
+            <Table aria-label="Eligible switch options">
+              <thead><tr><TableHead>Model</TableHead><TableHead>Task fit</TableHead><TableHead>Monthly estimate</TableHead></tr></thead>
+              <tbody>
+                {line.options.map((option) => (
+                  <tr key={option.model.id}>
+                    <TableCell>
+                      <a href={option.model.pricingUrl} target="_blank" rel="noreferrer">{option.model.name}</a>
+                      <span className="comparison-note">{tradeOff(line, option.tier)}</span>
+                    </TableCell>
+                    <TableCell>{tierNames[option.tier]}</TableCell>
+                    <TableCell>{money(option.monthlyUsd)}</TableCell>
+                  </tr>
+                ))}
+              </tbody>
+            </Table>
           ) : <p>No alternate models meet the chosen tier and token limits.</p>}
         </article>
       ))}

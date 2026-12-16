@@ -4,12 +4,16 @@ export default function Home() {
   return (
     <>
       <header className="site-header">
-        <div className="container brand"><span className="brand-mark" aria-hidden="true">↗</span>TokenHeadroom</div>
+        <div className="container site-header-inner">
+          <div className="brand"><span className="brand-mark" aria-hidden="true"><i /><i /><i /></span>TokenHeadroom</div>
+          <a className="header-link" href="#workload-heading">Workloads</a>
+        </div>
       </header>
       <main className="container">
         <div className="intro">
-          <h1>What does your AI cost?</h1>
-          <p>Estimate your monthly LLM API spend, one workload at a time.</p>
+          <h1>Find a better price for your AI workloads.</h1>
+          <p>Estimate monthly API spend and compare savings from model changes, caching, and batch processing.</p>
+          <a className="button primary" href="#workload-heading">Start with a workload</a>
         </div>
         <WorkloadWorksheet />
       </main>

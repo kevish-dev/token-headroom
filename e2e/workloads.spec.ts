@@ -12,6 +12,7 @@ async function extract(page: Page, status: number, json: object) {
     expect(route.request().postDataJSON()).toEqual({ description });
     await route.fulfill({ status, json });
   });
+  await page.getByText("Describe with AI", { exact: true }).click();
   await page.locator("#intake-description").fill(description);
   await page.getByRole("button", { name: /Extract workloads/ }).click();
 }
@@ -94,6 +95,7 @@ test("a late two-row extraction preserves manual edits and each copy requires re
       line, { ...line, provider: "Groq", modelId: "groq-gpt-oss-20b" },
     ] } });
   });
+  await page.getByText("Describe with AI", { exact: true }).click();
   await page.locator("#intake-description").fill("Two chat workloads");
   await page.getByRole("button", { name: /Extract workloads/ }).click();
   const first = workload(page, 1);
@@ -123,6 +125,7 @@ test("a late two-row extraction preserves manual edits and each copy requires re
 
 test("manual entry works against the real disabled route, including deleting the last row", async ({ page }) => {
   await page.goto("/");
+  await page.getByText("Describe with AI", { exact: true }).click();
   await page.locator("#intake-description").fill("1,000 support requests");
   await page.getByRole("button", { name: /Extract workloads/ }).click();
   await expect(page.getByRole("status")).toContainText("manually");

@@ -47,24 +47,26 @@ export function PlainEnglishIntake({ full, onApply }: IntakeProps) {
   }
 
   return (
-    <section className="intake" aria-labelledby="intake-heading">
-      <div className="intake-heading">
-        <h2 id="intake-heading">Describe your workload</h2>
-        <span>Optional · Groq</span>
+    <details className="intake">
+      <summary className="intake-heading">
+        <span>Describe with AI</span>
+        <span className="intake-provider">Optional, powered by Groq</span>
+      </summary>
+      <div className="intake-body">
+        <label className="intake-label" htmlFor="intake-description">
+          Describe up to {intakeLineLimit} workloads. Include the model, request volume, and average tokens if you know them.
+        </label>
+        <textarea id="intake-description" rows={3} maxLength={intakeInputLimit} value={description}
+          aria-describedby="intake-privacy" disabled={extracting}
+          placeholder="Our support bot uses GPT-6.2 Sol for 40,000 chats a month, about 1,500 input and 500 output tokens each."
+          onChange={(event) => { setDescription(event.target.value); setMessage(""); }} />
+        <div className="intake-actions">
+          <button className="button secondary" type="button" disabled={extracting || !description.trim() || full}
+            onClick={extract}>{extracting ? "Extracting…" : "Extract workloads"}</button>
+          <span className="intake-privacy" id="intake-privacy">Only this description goes to Groq. Leave out secrets and personal data.</span>
+        </div>
+        <p role="status" className="intake-status">{full ? "Workload limit reached. Delete a row to add more." : message}</p>
       </div>
-      <label className="intake-label" htmlFor="intake-description">
-        Include your model, request volume and token estimates for up to {intakeLineLimit} workloads.
-      </label>
-      <textarea id="intake-description" rows={3} maxLength={intakeInputLimit} value={description}
-        aria-describedby="intake-privacy" disabled={extracting}
-        placeholder="Our support bot uses GPT-6.2 Sol for 40,000 chats a month, about 1,500 input and 500 output tokens each."
-        onChange={(event) => { setDescription(event.target.value); setMessage(""); }} />
-      <div className="intake-actions">
-        <button className="button secondary" type="button" disabled={extracting || !description.trim() || full}
-          onClick={extract}>{extracting ? "Extracting…" : "Extract workloads"}</button>
-        <span className="intake-privacy" id="intake-privacy">Only this description goes to Groq. Leave out secrets and personal data.</span>
-      </div>
-      <p role="status" className="intake-status">{full ? "Workload limit reached. Delete a row to add more." : message}</p>
-    </section>
+    </details>
   );
 }

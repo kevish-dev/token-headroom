@@ -64,13 +64,13 @@ export function WorkloadForm({ onEstimate, onEdit }: WorkloadFormProps) {
   return (
     <FormProvider {...form}>
       <form noValidate onSubmit={handleSubmit(({ workloads }) => onEstimate(workloads))} aria-labelledby="workload-heading">
-        <PlainEnglishIntake full={full} onApply={addExtraction} />
         <div className="section-heading">
-          <h2 id="workload-heading">Workloads</h2>
+          <h2 id="workload-heading" tabIndex={-1}>Workloads</h2>
           {blank
-            ? <button className="text-button" type="button" onClick={() => reset({ workloads: examples() })}>Load example <span aria-hidden="true">↗</span></button>
-            : <span className="draft-note">{fields.length} / {maxWorkloads}{canSave && " · Saved on this device"}</span>}
+            ? <button className="text-button" type="button" onClick={() => reset({ workloads: examples() })}>Load example</button>
+            : <span className="draft-note">{fields.length} of {maxWorkloads} workloads{canSave && ". Saved on this device."}</span>}
         </div>
+        <PlainEnglishIntake full={full} onApply={addExtraction} />
         {/* On insert, the watched array can still be in its old order for one render. */}
         {fields.map((item, index) => (
           <WorkloadFields key={item.formKey} row={rows[index]?.id === item.id ? rows[index] : item} index={index}
@@ -84,7 +84,7 @@ export function WorkloadForm({ onEstimate, onEdit }: WorkloadFormProps) {
         <div className="form-actions">
           <button className="button secondary" type="button" disabled={full}
             onClick={() => append(emptyWorkload(crypto.randomUUID()))}>+ Add workload</button>
-          <button className="button primary" type="submit">Calculate spend <span aria-hidden="true">→</span></button>
+          <button className="button primary" type="submit">Calculate spend</button>
         </div>
       </form>
     </FormProvider>
