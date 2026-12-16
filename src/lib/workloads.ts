@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { findModel, type ModelId } from "./catalog";
+import { findModel, fitsModel, type ModelId } from "./catalog";
 
 export const tasks = {
   chat: "Chat",
@@ -53,6 +53,12 @@ export const workloadFormSchema = z.array(workloadDraftSchema.extend({
 }).refine((row) => row.inputTokens + row.outputTokens > 0, {
   path: ["inputTokens"],
   message: "Enter at least one nonzero token average.",
+}).refine((row) => {
+  const model = findModel(row.modelId);
+  return !model || fitsModel(model, row.inputTokens, row.outputTokens);
+}, {
+  path: ["inputTokens"],
+  message: "Input and output token averages must fit the selected model’s limits.",
 })).min(1).max(maxWorkloads);
 
 export type WorkloadDraft = z.infer<typeof workloadDraftSchema>;

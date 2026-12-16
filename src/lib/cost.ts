@@ -1,7 +1,9 @@
 import { findModel, ratesFor } from "./catalog";
 import type { Workload } from "./workloads";
 
-const tokensPerMillion = 1_000_000;
+export function tokenCost(tokens: number, dollarsPerMillion: number) {
+  return tokens * dollarsPerMillion / 1_000_000;
+}
 
 export function estimateBaseline(workloads: Workload[]) {
   const lines = workloads.map((workload) => {
@@ -11,8 +13,8 @@ export function estimateBaseline(workloads: Workload[]) {
     const rates = ratesFor(model, workload.inputTokens);
     const inputTokens = workload.monthlyRequests * workload.inputTokens;
     const outputTokens = workload.monthlyRequests * workload.outputTokens;
-    const inputUsd = inputTokens * rates.inputUsdPerMillion / tokensPerMillion;
-    const outputUsd = outputTokens * rates.outputUsdPerMillion / tokensPerMillion;
+    const inputUsd = tokenCost(inputTokens, rates.inputUsdPerMillion);
+    const outputUsd = tokenCost(outputTokens, rates.outputUsdPerMillion);
 
     return { workload, model, inputTokens, outputTokens, inputUsd, outputUsd, monthlyUsd: inputUsd + outputUsd };
   });

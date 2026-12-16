@@ -84,3 +84,30 @@ body {
   .container { width: calc(100% - 1.75rem); }
   .workload-fields { grid-template-columns: 1fr; }
 }
+
+.report-cta { border-top: 1px solid #52735f; padding-top: .8rem; }
+.report-details { padding-bottom: 3.5rem; }
+.report-details h2 { font-size: clamp(1.45rem, 3vw, 2rem); font-weight: 740; letter-spacing: -.05em; margin-bottom: 1rem; }
+.savings-panel, .line-detail { background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: clamp(.85rem, 3vw, 1.35rem); margin-bottom: .85rem; }
+.savings-panel p, .line-detail p, .report-method p { color: var(--muted); line-height: 1.55; font-size: .88rem; margin-top: .55rem; }
+.lever-list { display: grid; gap: .55rem; margin: 0 0 .95rem; padding: 0; list-style: none; }
+.lever-list li { display: grid; align-items: center; grid-template-columns: minmax(6.65rem, auto) minmax(1.75rem, 1fr) minmax(3rem, auto); gap: .55rem; font-size: .84rem; }
+.lever-list strong { text-align: right; font-variant-numeric: tabular-nums; }
+.lever-track { display: block; background: #e8eee4; height: .5rem; border-radius: 99px; overflow: hidden; }
+.lever-track span { display: block; height: 100%; background: var(--green); }
+.line-detail h3 { font-size: 1.08rem; font-weight: 720; }
+.line-detail h3 span { font-size: .9rem; color: var(--muted); font-weight: 500; }
+.line-detail h4 { margin-top: 1rem; font-size: .9rem; font-weight: 700; }
+.line-detail a { color: var(--green); text-decoration: underline; text-underline-offset: .15rem; }
+.line-levers { display: flex; flex-wrap: wrap; gap: .4rem 1rem; margin-top: .55rem; font-size: .79rem; }
+.line-levers div { display: flex; gap: .3rem; }
+.line-levers dt { color: var(--muted); }
+.line-levers dd { font-weight: 650; }
+.model-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(15rem, 100%), 1fr)); gap: .65rem; padding: 0; margin-top: .55rem; list-style: none; }
+.model-options li { padding: .6rem .7rem; border: 1px solid var(--line); border-radius: 8px; font-size: .85rem; }
+.model-options li div { display: flex; gap: .5rem; justify-content: space-between; }
+.model-options li div span { color: var(--muted); font-size: .75rem; }
+.model-options strong { display: block; margin-top: .3rem; }
+.model-options li p { margin-top: .3rem; font-size: .78rem; }
+.report-method { padding-block: .4rem; }
+.report-method summary { cursor: pointer; color: var(--green); font-size: .92rem; font-weight: 680; }
