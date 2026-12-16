@@ -1,26 +1,30 @@
-import { findModel, ratesFor } from "./catalog";
+import Decimal from "decimal.js";
+import { getModel, ratesFor } from "./catalog";
 import type { Workload } from "./workloads";
 
-export function tokenCost(tokens: number, dollarsPerMillion: number) {
-  return tokens * dollarsPerMillion / 1_000_000;
+export const Amount = Decimal.clone({ precision: 80 });
+
+export function tokenCost(tokens: Decimal.Value, dollarsPerMillion: Decimal.Value) {
+  return new Amount(tokens).times(dollarsPerMillion).div(1_000_000);
 }
 
-export function estimateBaseline(workloads: Workload[]) {
-  const lines = workloads.map((workload) => {
-    const model = findModel(workload.modelId);
-    if (!model) throw new Error(`No listed price for ${workload.modelId}`);
+export function baselineLine(workload: Workload) {
+  const model = getModel(workload.modelId);
+  const rates = ratesFor(model, workload.inputTokens);
+  const inputTokens = new Amount(workload.monthlyRequests).times(workload.inputTokens);
+  const outputTokens = new Amount(workload.monthlyRequests).times(workload.outputTokens);
+  const inputUsd = tokenCost(inputTokens, rates.inputUsdPerMillion);
+  const outputUsd = tokenCost(outputTokens, rates.outputUsdPerMillion);
+  return { workload, model, inputTokens, outputTokens, inputUsd, outputUsd, monthlyUsd: inputUsd.plus(outputUsd) };
+}
 
-    const rates = ratesFor(model, workload.inputTokens);
-    const inputTokens = workload.monthlyRequests * workload.inputTokens;
-    const outputTokens = workload.monthlyRequests * workload.outputTokens;
-    const inputUsd = tokenCost(inputTokens, rates.inputUsdPerMillion);
-    const outputUsd = tokenCost(outputTokens, rates.outputUsdPerMillion);
+export function sumAmounts(values: readonly Decimal[]) {
+  return values.reduce((total, value) => total.plus(value), new Amount(0));
+}
 
-    return { workload, model, inputTokens, outputTokens, inputUsd, outputUsd, monthlyUsd: inputUsd + outputUsd };
-  });
-
-  const inputUsd = lines.reduce((total, line) => total + line.inputUsd, 0);
-  const outputUsd = lines.reduce((total, line) => total + line.outputUsd, 0);
-
-  return { lines, inputUsd, outputUsd, monthlyUsd: inputUsd + outputUsd };
+export function estimateBaseline(workloads: readonly Workload[]) {
+  const lines = workloads.map(baselineLine);
+  const inputUsd = sumAmounts(lines.map((line) => line.inputUsd));
+  const outputUsd = sumAmounts(lines.map((line) => line.outputUsd));
+  return { lines, inputUsd, outputUsd, monthlyUsd: inputUsd.plus(outputUsd) };
 }

@@ -55,16 +55,17 @@ function distinctIds(rows: { id: string }[]) {
 
 export const workloadDraftsSchema = z.array(workloadDraftSchema).min(1).max(maxWorkloads).refine(distinctIds);
 
-const validatedRow = workloadDraftSchema.extend({
-  provider: workloadDraftSchema.shape.provider.pipe(providerSchema),
-  modelId: z.string().pipe(modelSchema),
-  task: workloadDraftSchema.shape.task.pipe(taskSchema),
-  quality: workloadDraftSchema.shape.quality.pipe(qualitySchema),
-  monthlyRequests: numberField("monthly requests", monthlyRequestCount),
-  inputTokens: numberField("average input tokens", tokenAverage),
-  outputTokens: numberField("average output tokens", tokenAverage),
-  repeatedPrefix: numberField("repeated input", workloadPercent),
-  batchableShare: numberField("requests that can wait", workloadPercent),
+export const workloadSchema = z.strictObject({
+  id: workloadDraftSchema.shape.id,
+  provider: providerSchema,
+  modelId: modelSchema,
+  monthlyRequests: monthlyRequestCount,
+  inputTokens: tokenAverage,
+  outputTokens: tokenAverage,
+  task: taskSchema,
+  quality: qualitySchema,
+  repeatedPrefix: workloadPercent,
+  batchableShare: workloadPercent,
 }).refine((row) => findModel(row.modelId)?.provider === row.provider, {
   path: ["modelId"],
   message: "Choose a model from the selected provider.",
@@ -77,6 +78,20 @@ const validatedRow = workloadDraftSchema.extend({
 }, {
   path: ["inputTokens"],
   message: "Input and output token averages must fit the selected model’s limits.",
+});
+
+export const workloadsSchema = z.array(workloadSchema).min(1).max(maxWorkloads).refine(distinctIds, "Duplicate workload IDs.");
+
+const validatedRow = workloadDraftSchema.extend({
+  provider: workloadDraftSchema.shape.provider.pipe(providerSchema),
+  modelId: z.string().pipe(modelSchema),
+  task: workloadDraftSchema.shape.task.pipe(taskSchema),
+  quality: workloadDraftSchema.shape.quality.pipe(qualitySchema),
+  monthlyRequests: numberField("monthly requests", monthlyRequestCount),
+  inputTokens: numberField("average input tokens", tokenAverage),
+  outputTokens: numberField("average output tokens", tokenAverage),
+  repeatedPrefix: numberField("repeated input", workloadPercent),
+  batchableShare: numberField("requests that can wait", workloadPercent),
 }).refine((row) => row.source === "manual" || row.reviewed, {
   path: ["reviewed"],
   message: "Review this AI workload before calculating.",
@@ -84,11 +99,11 @@ const validatedRow = workloadDraftSchema.extend({
   id: row.id, provider: row.provider, modelId: row.modelId, task: row.task, quality: row.quality,
   monthlyRequests: row.monthlyRequests, inputTokens: row.inputTokens, outputTokens: row.outputTokens,
   repeatedPrefix: row.repeatedPrefix, batchableShare: row.batchableShare,
-}));
+})).pipe(workloadSchema);
 
 export const workloadFormSchema = z.array(validatedRow).min(1).max(maxWorkloads).refine(distinctIds);
 export const worksheetSchema = z.object({ workloads: workloadFormSchema });
-export type Workload = z.output<typeof validatedRow>;
+export type Workload = z.output<typeof workloadSchema>;
 
 export function emptyWorkload(id: string): WorkloadDraft {
   return {

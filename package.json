@@ -22,6 +22,7 @@
     "@hookform/resolvers": "^7.0.21",
     "@prisma/adapter-pg": "7.10.1",
     "@prisma/client": "7.10.1",
+    "decimal.js": "^10.6.0",
     "dotenv": "^17.2.3",
     "next": "16.5.1",
     "pg": "^8.16.3",

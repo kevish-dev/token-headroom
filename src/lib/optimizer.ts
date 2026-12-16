@@ -1,11 +1,12 @@
-import { batchRatesFor, cacheableTokens, catalog, fitsModel, meetsQuality, ratesFor, type PricedModel, type Rates } from "./catalog";
-import { estimateBaseline, tokenCost } from "./cost";
-import { minimumTier, tierFor } from "./model-tiers";
-import type { Workload } from "./workloads";
+import type Decimal from "decimal.js";
+import { cacheableTokens, eligibleModels, fitsModel, meetsQuality, pricingCheckedOn, ratesFor, tierFor, type PricedModel } from "./catalog";
+import { Amount, estimateBaseline, sumAmounts, tokenCost } from "./cost";
+import { workloadsSchema, type Workload } from "./workloads";
 
 export const routingShare = 0.25;
 export const cacheHitShare = 0.8;
 export const committedDiscount = 0.2;
+export const optimizationCapabilities = ["cache", "batch"] as const;
 
 export const leverNames = {
   downgrade: "Model switch",
@@ -15,106 +16,127 @@ export const leverNames = {
 } as const;
 
 type Lever = keyof typeof leverNames;
-type Allocation = { model: PricedModel; requests: number };
-
-function cacheSaving(rates: Rates, tokens: number) {
-  if (rates.cacheRead === undefined || !tokens) return 0;
-  const average = cacheHitShare * rates.cacheRead +
-    (1 - cacheHitShare) * (rates.cacheWrite ?? rates.inputUsdPerMillion);
-  return tokenCost(tokens, Math.max(0, rates.inputUsdPerMillion - average));
-}
-
-function estimateAllocation(workload: Workload, { model, requests }: Allocation) {
-  const rates = ratesFor(model, workload.inputTokens);
-  const prefix = workload.inputTokens * workload.repeatedPrefix / 100;
-  // Scenario assumption for DeepSeek: the repeated prefix became a complete persisted unit.
-  const reusableTokens = cacheableTokens(model, prefix, true);
-  const listPerRequest = tokenCost(workload.inputTokens, rates.inputUsdPerMillion) +
-    tokenCost(workload.outputTokens, rates.outputUsdPerMillion);
-  const cachePerRequest = cacheSaving(rates, reusableTokens);
-  const batchRates = batchRatesFor(model, workload.inputTokens);
-  const batchList = batchRates
-    ? tokenCost(workload.inputTokens, batchRates.inputUsdPerMillion) +
-      tokenCost(workload.outputTokens, batchRates.outputUsdPerMillion)
-    : listPerRequest;
-  const batchPerRequest = listPerRequest - batchList;
-  // Only providers with a documented combined rate can earn this second saving.
-  // It is measured against the discounted batch input rate, never against full list twice.
-  const cacheInBatch = batchRates ? cacheSaving(batchRates, reusableTokens) : 0;
-  const batched = batchPerRequest + cacheInBatch > cachePerRequest
-    ? requests * workload.batchableShare / 100 : 0;
-  const batch = batched * batchPerRequest;
-  const cache = (requests - batched) * cachePerRequest + batched * cacheInBatch;
-  const listUsd = requests * listPerRequest;
-
-  return { listUsd, batch, cache, monthlyUsd: Math.max(0, listUsd - batch - cache) };
-}
-
-type Plan = ReturnType<typeof estimateAllocation> & {
-  kind: "keep" | "switch" | "route";
-  model: PricedModel;
+export type OptimizationOptions = {
+  allowFullSwitch?: boolean;
+  requiredCapabilities?: readonly (typeof optimizationCapabilities)[number][];
 };
 
-function comparePlans(a: { monthlyUsd: number }, b: { monthlyUsd: number }) {
-  return a.monthlyUsd - b.monthlyUsd;
+const zero = new Amount(0);
+
+function estimateAllocation(workload: Workload, model: PricedModel, requests: Decimal) {
+  const rates = ratesFor(model, workload.inputTokens);
+  const prefix = new Amount(workload.inputTokens).times(workload.repeatedPrefix).div(100).floor();
+  // The current worksheet has no evidence of a complete persisted DeepSeek cache unit.
+  const reusable = cacheableTokens(model, prefix.toNumber());
+  const input = tokenCost(workload.inputTokens, rates.inputUsdPerMillion);
+  const output = tokenCost(workload.outputTokens, rates.outputUsdPerMillion);
+  const list = input.plus(output);
+  const expectedCacheRate = rates.cacheRead === undefined ? null
+    : new Amount(rates.cacheRead).times(cacheHitShare).plus(
+      new Amount(rates.cacheWrite ?? rates.inputUsdPerMillion).times(new Amount(1).minus(cacheHitShare)),
+    );
+  const cachePerRequest = expectedCacheRate === null ? zero
+    : tokenCost(reusable, Amount.max(0, new Amount(rates.inputUsdPerMillion).minus(expectedCacheRate)));
+
+  const multiplier = model.batch?.multiplier ?? 1;
+  const batchPerRequest = list.times(new Amount(1).minus(multiplier));
+  const cacheInBatch = model.batch?.cache === "combined" ? cachePerRequest.times(multiplier) : zero;
+  const batchedRequests = batchPerRequest.plus(cacheInBatch).gt(cachePerRequest)
+    ? requests.times(workload.batchableShare).div(100) : zero;
+  const batch = batchedRequests.times(batchPerRequest);
+  const cache = requests.minus(batchedRequests).times(cachePerRequest).plus(batchedRequests.times(cacheInBatch));
+  const listUsd = requests.times(list);
+
+  return { model, requests, batchedRequests, reusablePrefixTokens: reusable, listUsd, batch, cache, monthlyUsd: listUsd.minus(batch).minus(cache) };
 }
 
-export function optimizeWorkloads(workloads: Workload[]) {
-  const baseline = estimateBaseline(workloads);
+type Allocation = ReturnType<typeof estimateAllocation>;
+type Plan = ReturnType<typeof pricePlan>;
+
+function pricePlan(kind: "keep" | "switch" | "route" | "unresolved", model: PricedModel, allocations: Allocation[]) {
+  const listUsd = sumAmounts(allocations.map((entry) => entry.listUsd));
+  const batch = sumAmounts(allocations.map((entry) => entry.batch));
+  const cache = sumAmounts(allocations.map((entry) => entry.cache));
+  return { kind, model, allocations, listUsd, batch, cache, monthlyUsd: listUsd.minus(batch).minus(cache) };
+}
+
+function byCost(a: Plan, b: Plan) {
+  // Stable sort retains keep before route before switch on ties.
+  return a.monthlyUsd.comparedTo(b.monthlyUsd);
+}
+
+function percent(saved: Decimal, baseline: Decimal) {
+  return baseline.isZero() ? zero : saved.times(100).div(baseline).toDecimalPlaces(8);
+}
+
+export function optimizeWorkloads(workloads: readonly Workload[], options: OptimizationOptions = {}) {
+  const baseline = estimateBaseline(workloadsSchema.parse(workloads));
   const lines = baseline.lines.map((line) => {
     const { workload, model: current } = line;
-    const required = minimumTier[workload.quality];
-    const requests = workload.monthlyRequests;
+    const requests = new Amount(workload.monthlyRequests);
+    const supports = (model: PricedModel) => options.requiredCapabilities?.every((key) => model[key] !== null) ?? true;
     const currentTier = tierFor(current.id, workload.task);
-    const keep = estimateAllocation(workload, { model: current, requests });
-    const candidates = catalog
-      .filter((model) => model.id !== current.id && !model.preview && fitsModel(model, workload.inputTokens, workload.outputTokens))
-      .map((model) => ({ ...estimateAllocation(workload, { model, requests }), model, tier: tierFor(model.id, workload.task) }));
-    const options = candidates.filter(({ model }) => meetsQuality(model, workload.task, workload.quality)).sort(comparePlans);
-    const plans: Plan[] = [{ kind: "keep", model: current, ...keep }];
-    for (const option of options) {
-      if (option.listUsd <= line.monthlyUsd) plans.push({ kind: "switch", ...option });
-    }
+    const currentEligible = meetsQuality(current, workload.task, workload.quality) && supports(current);
+    const candidates = eligibleModels(workload.task, workload.quality)
+      .filter((model) => model.id !== current.id && supports(model) && fitsModel(model, workload.inputTokens, workload.outputTokens));
+    const alternatives = candidates.map((model) => ({
+      ...pricePlan("switch", model, [estimateAllocation(workload, model, requests)]),
+      tier: tierFor(model.id, workload.task),
+    })).sort(byCost);
 
-    // A lower tier can serve an easy subset of a non-frontier language workload after evaluation.
-    const boundedTask = workload.task === "classification" || workload.task === "chat" || workload.task === "summarisation";
-    const easyMinimum = required === 2 && boundedTask ? 1 : required;
-    const routes: Plan[] = [];
-    if (currentTier >= required) {
-      const routedRequests = requests * routingShare;
-      const primary = estimateAllocation(workload, { model: current, requests: requests - routedRequests });
-      for (const option of candidates) {
-        if (option.tier < easyMinimum || option.listUsd >= line.monthlyUsd) continue;
-        const secondary = estimateAllocation(workload, { model: option.model, requests: routedRequests });
-        routes.push({
-          kind: "route", model: option.model, listUsd: primary.listUsd + secondary.listUsd,
-          batch: primary.batch + secondary.batch, cache: primary.cache + secondary.cache,
-          monthlyUsd: primary.monthlyUsd + secondary.monthlyUsd,
-        });
+    const plans: Plan[] = [];
+    let route: Plan | undefined;
+    if (currentEligible) {
+      plans.push(pricePlan("keep", current, [estimateAllocation(workload, current, requests)]));
+      const routed = requests.times(routingShare).floor();
+      if (routed.gt(0)) {
+        const primary = estimateAllocation(workload, current, requests.minus(routed));
+        const cheaper = candidates.map((model) => pricePlan("route", model, [
+          primary, estimateAllocation(workload, model, routed),
+        ])).sort(byCost)[0];
+        if (cheaper?.monthlyUsd.lt(plans[0].monthlyUsd)) {
+          route = cheaper;
+          plans.push(route);
+        }
       }
     }
-    const route = routes.sort(comparePlans)[0];
-    if (route) plans.push(route);
+    if (options.allowFullSwitch !== false) plans.push(...alternatives);
 
-    const chosen = plans.sort(comparePlans)[0];
-    const modelSaving = Math.max(0, line.monthlyUsd - chosen.listUsd);
-    const savings: Record<Lever, number> = {
-      downgrade: chosen.kind === "switch" ? modelSaving : 0,
-      routing: chosen.kind === "route" ? modelSaving : 0,
+    const chosen = plans.sort(byCost)[0] ?? pricePlan("unresolved", current, [
+      estimateAllocation({ ...workload, repeatedPrefix: 0, batchableShare: 0 }, current, requests),
+    ]);
+    const modelSaving = line.monthlyUsd.minus(chosen.listUsd);
+    const savings = {
+      downgrade: chosen.kind === "switch" ? modelSaving : zero,
+      routing: chosen.kind === "route" ? modelSaving : zero,
       batch: chosen.batch,
       cache: chosen.cache,
     };
-    return { ...line, currentTier, chosen, route, savings, options: options.slice(0, 3) };
+    const monthlySavings = line.monthlyUsd.minus(chosen.monthlyUsd);
+    const committedSavings = chosen.kind === "unresolved" ? zero : chosen.monthlyUsd.times(committedDiscount);
+    return {
+      ...line, currentTier, chosen, route, savings, monthlySavings, annualSavings: monthlySavings.times(12),
+      savingsPercent: percent(monthlySavings, line.monthlyUsd), committedSavings,
+      strategySavings: { ...savings, committed: committedSavings },
+      optimizedUsd: chosen.monthlyUsd, options: alternatives.slice(0, 3),
+    };
   });
 
-  const savings = { downgrade: 0, routing: 0, batch: 0, cache: 0 };
-  for (const line of lines) {
-    for (const lever of Object.keys(savings) as Lever[]) savings[lever] += line.savings[lever];
-  }
-  const optimizedUsd = lines.reduce((total, line) => total + line.chosen.monthlyUsd, 0);
-  const monthlySavings = Math.max(0, baseline.monthlyUsd - optimizedUsd);
+  const levers = Object.keys(leverNames) as Lever[];
+  const savings = Object.fromEntries(levers.map((key) => [key, sumAmounts(lines.map((line) => line.savings[key]))])) as Record<Lever, Decimal>;
+  const optimizedUsd = sumAmounts(lines.map((line) => line.optimizedUsd));
+  const monthlySavings = baseline.monthlyUsd.minus(optimizedUsd);
+  const committedSavings = sumAmounts(lines.map((line) => line.committedSavings));
+  const committedMonthlySavings = monthlySavings.plus(committedSavings);
   return {
-    ...baseline, lines, savings, optimizedUsd, monthlySavings, annualSavings: monthlySavings * 12,
-    committedSavings: optimizedUsd * committedDiscount,
+    ...baseline, pricingCheckedOn, lines, savings, optimizedUsd, monthlySavings,
+    annualSavings: monthlySavings.times(12), savingsPercent: percent(monthlySavings, baseline.monthlyUsd),
+    committedSavings, strategySavings: { ...savings, committed: committedSavings },
+    withCommittedCapacity: {
+      optimizedUsd: optimizedUsd.minus(committedSavings),
+      monthlySavings: committedMonthlySavings,
+      annualSavings: committedMonthlySavings.times(12),
+      savingsPercent: percent(committedMonthlySavings, baseline.monthlyUsd),
+    },
   };
 }
