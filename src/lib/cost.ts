@@ -1,4 +1,4 @@
-import { findModel } from "./catalog";
+import { findModel, ratesFor } from "./catalog";
 import type { Workload } from "./workloads";
 
 const tokensPerMillion = 1_000_000;
@@ -8,10 +8,11 @@ export function estimateBaseline(workloads: Workload[]) {
     const model = findModel(workload.modelId);
     if (!model) throw new Error(`No listed price for ${workload.modelId}`);
 
+    const rates = ratesFor(model, workload.inputTokens);
     const inputTokens = workload.monthlyRequests * workload.inputTokens;
     const outputTokens = workload.monthlyRequests * workload.outputTokens;
-    const inputUsd = inputTokens * model.inputUsdPerMillion / tokensPerMillion;
-    const outputUsd = outputTokens * model.outputUsdPerMillion / tokensPerMillion;
+    const inputUsd = inputTokens * rates.inputUsdPerMillion / tokensPerMillion;
+    const outputUsd = outputTokens * rates.outputUsdPerMillion / tokensPerMillion;
 
     return { workload, model, inputTokens, outputTokens, inputUsd, outputUsd, monthlyUsd: inputUsd + outputUsd };
   });
