@@ -4,7 +4,7 @@ TokenHeadroom is an LLM API cost optimizer for engineers and founders. It estima
 
 ## Start locally
 
-Use Node.js 22.12 or newer and a hosted Supabase project. Copy `.env.example` to `.env`, then fill in `DATABASE_URL` from **Connect → Session pooler** in the Supabase dashboard. Keep TLS enabled and percent-encode special characters in the database password. For a regular Node.js server, the same session pooler connection on port `5432` works for Prisma queries and migrations. You can set `DIRECT_URL` to use a separate direct or session connection for migrations. [Supabase connection guide](https://supabase.com/docs/guides/database/prisma)
+Use Node.js 22.12 or newer and a hosted Supabase project. Copy `.env.example` to `.env.local`, then fill in `DATABASE_URL` from the Supabase dashboard’s **Connect** dialog. Keep TLS enabled and percent-encode special characters in the database password. The session pooler on port `5432` works for both app queries and migrations. If the app uses the transaction pooler on port `6543`, include `pgbouncer=true` on `DATABASE_URL` and set `DIRECT_URL` to the session pooler or direct connection for migrations. [Supabase connection guide](https://supabase.com/docs/guides/database/prisma)
 
 ```sh
 npm ci
@@ -26,7 +26,7 @@ llama-server --hf-repo Qwen/Qwen2.5-1.5B-Instruct-GGUF:Q4_K_M \
   --ctx-size 4096 --threads 2 --parallel 1 --n-gpu-layers 0
 ```
 
-Set `LLAMA_BASE_URL=http://127.0.0.1:8080` in `.env` before starting Next.js. Select **Extract workloads**, choose **Add to form**, and check inferred or missing fields before calculating. The manual form works while the model loads or when intake is unavailable. Set `INTAKE_ENABLED=false` to disable the endpoint. Enable `INTAKE_TRUST_PROXY` only behind a trusted reverse proxy that overwrites `X-Real-IP` and is the only public path to Next.js.
+Set `LLAMA_BASE_URL=http://127.0.0.1:8080` in `.env.local` before starting Next.js. Select **Extract workloads**, choose **Add to form**, and check inferred or missing fields before calculating. The manual form works while the model loads or when intake is unavailable. Set `INTAKE_ENABLED=false` to disable the endpoint. Enable `INTAKE_TRUST_PROXY` only behind a trusted reverse proxy that overwrites `X-Real-IP` and is the only public path to Next.js.
 
 ### Run on the VPS
 
