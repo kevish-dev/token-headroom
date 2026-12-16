@@ -2,7 +2,7 @@ import { config } from "dotenv";
 import { defineConfig } from "prisma/config";
 import { databaseSchema } from "./src/lib/db-schema";
 
-config({ path: [".env.local", ".env"], quiet: true });
+config({ path: ".env.local", quiet: true });
 
 function migrationUrl() {
   const connectionString = process.env.DIRECT_URL || process.env.DATABASE_URL;
