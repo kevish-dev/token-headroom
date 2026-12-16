@@ -12,3 +12,5 @@
 **Learned:** DeepSeek's direct API lists two current distinct models. Groq’s batch discount and prompt-cache discount do not stack, so the estimate assigns batch and cache to disjoint sets of requests.
 **Stuck on:** Day 2 runtime validation was deferred to the applicant. VPS inference latency and SMTP delivery still need verification.
 **Tomorrow:** Connect report persistence, public URLs and social previews, lead capture, SMTP, and VPS TLS.
+
+**Setup update:** Switched the app to hosted Supabase Postgres with Prisma migrations and standard Next.js startup. Plain-English intake uses a separate native llama.cpp process. Live database verification awaits the project connection string.

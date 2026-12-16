@@ -1,5 +1,6 @@
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "@/generated/prisma/client";
+import { databaseSchema } from "./db-schema";
 
 const database = globalThis as typeof globalThis & { tokenHeadroomDb?: PrismaClient };
 
@@ -8,7 +9,10 @@ export function getDb() {
   if (!connectionString) throw new Error("DATABASE_URL is required");
 
   database.tokenHeadroomDb ??= new PrismaClient({
-    adapter: new PrismaPg({ connectionString, connectionTimeoutMillis: 3_000 }),
+    adapter: new PrismaPg(
+      { connectionString, connectionTimeoutMillis: 3_000 },
+      { schema: databaseSchema },
+    ),
   });
 
   return database.tokenHeadroomDb;

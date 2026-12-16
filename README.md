@@ -4,19 +4,33 @@ TokenHeadroom is an LLM API cost optimizer for engineers and founders. It estima
 
 ## Start locally
 
-With Docker and Compose installed, run this from the repo root.
+Use Node.js 22.12 or newer and a hosted Supabase project. Copy `.env.example` to `.env`, then fill in `DATABASE_URL` from **Connect → Session pooler** in the Supabase dashboard. Keep TLS enabled and percent-encode special characters in the database password. For a regular Node.js server, the same session pooler connection on port `5432` works for Prisma queries and migrations. You can set `DIRECT_URL` to use a separate direct or session connection for migrations. [Supabase connection guide](https://supabase.com/docs/guides/database/prisma)
 
 ```sh
-docker compose up --build --wait
+npm ci
+npm run db:deploy
+npm run dev
 ```
 
 Open [the worksheet](http://localhost:3000). **Load example** fills two workloads with a combined expected baseline of **$560/month**. Then select **Calculate spend** to compare the baseline and projected savings. Edits are saved in your browser.
 
-To use AI intake, describe your workloads, select **Extract workloads**, and choose **Add to form**. Review fields marked **Inferred** and fill any blanks before calculating. The local model downloads on first startup and may take time to become available. The manual form still works while the model loads or when intake fails.
+Prisma stores app tables in the `token_headroom` schema, outside Supabase’s default Data API. Keep the database connection strings server-side. The [health endpoint](http://localhost:3000/api/health) checks that Prisma can query the migrated `Report` table.
 
-Compose starts PostgreSQL and the CPU-only llama.cpp service, applies the committed Prisma migrations, and waits for the app’s [database-backed health check](http://localhost:3000/api/health). The model port stays on the Compose network, and the GGUF download is stored in a named volume. Intake has no metered LLM provider or key. Set `INTAKE_ENABLED=false` to disable the endpoint. Leave `INTAKE_TRUST_PROXY=false` for local runs. Enable it only behind a trusted reverse proxy that overwrites `X-Real-IP` and is the only public path to Next.js. Use `APP_PORT=3001 docker compose up --build --wait` if port 3000 is occupied. `docker compose down` stops the stack and preserves the database volume.
+### Plain-English intake
 
-The default database credentials are for local use. To override them before creating the database volume, set `POSTGRES_PASSWORD` and the corresponding `DATABASE_URL` in a local `.env` file. The database port is internal to Compose and the app binds to loopback.
+Install [llama.cpp](https://github.com/ggml-org/llama.cpp) on the same machine as Next.js and start the native server in a separate terminal. The first run downloads the model.
+
+```sh
+llama-server --hf-repo Qwen/Qwen2.5-1.5B-Instruct-GGUF:Q4_K_M \
+  --alias token-headroom-intake --host 127.0.0.1 --port 8080 \
+  --ctx-size 4096 --threads 2 --parallel 1 --n-gpu-layers 0
+```
+
+Set `LLAMA_BASE_URL=http://127.0.0.1:8080` in `.env` before starting Next.js. Select **Extract workloads**, choose **Add to form**, and check inferred or missing fields before calculating. The manual form works while the model loads or when intake is unavailable. Set `INTAKE_ENABLED=false` to disable the endpoint. Enable `INTAKE_TRUST_PROXY` only behind a trusted reverse proxy that overwrites `X-Real-IP` and is the only public path to Next.js.
+
+### Run on the VPS
+
+With the production database variables configured, apply migrations with `npm run db:deploy`, build with `npm run build`, and run `npm start -- --hostname 127.0.0.1` behind the HTTPS reverse proxy. Run the native inference server on the same VPS to serve plain-English intake without a metered API.
 
 ## Run the checks
 
