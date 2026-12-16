@@ -74,7 +74,9 @@ it("prices an eligible cache hit scenario and makes no claim below the prefix th
   const row = { ...example, modelId: "gpt-6.1-terra" as const, monthlyRequests: 3, inputTokens: 1_024, outputTokens: 0 };
   const cached = optimizeWorkloads([{ ...row, repeatedPrefix: 100 }], { allowFullSwitch: false });
   expect(cached.lines[0].chosen.kind).toBe("keep");
-  expect(cached.savings.cache.eq("0.00233472")).toBe(true);
+  // Each million prefix tokens costs $0.29 at the assumed hit rate:
+  // 80% at $0.05 per million and 20% at the $1.25 write rate.
+  expect(cached.savings.cache.toString()).toBe("0.00218112");
   const short = optimizeWorkloads([{ ...row, inputTokens: 1_023, repeatedPrefix: 100 }], { allowFullSwitch: false });
   expect(short.savings.cache.isZero()).toBe(true);
 });
