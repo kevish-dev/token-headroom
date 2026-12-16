@@ -12,7 +12,8 @@ Run `npm ci` once, then `npm test` for the Vitest suite. The tests mock Groq and
 | `src/lib/intake-limits.test.ts` | One in-flight request, client and global request ceilings, UTC rollover, restart persistence, worst-case reservations, invalid budgets and damaged state. |
 | `src/app/api/workload/extract/route.test.ts` | Groq endpoint and closed schema, input limits, disabled mode, anonymous and trusted-proxy buckets, rate limiting, truncation, invalid output, upstream errors, timeout and release. |
 | `src/lib/cost.test.ts` | Monthly token arithmetic, aggregation across providers, fractional averages, sub-cent amounts and independence of the baseline from cache and batch eligibility. |
-| `src/lib/optimizer.test.ts` | Equivalent validated inputs from manual and reviewed rows. Groq batches get no additional cache credit. Gemini cache credits use the discounted batch rate and reconcile to total savings. |
+| `src/lib/optimizer.test.ts` | All five strategies, deterministic ordering, quality and capability filters, context limits, cache thresholds, routing request counts, incompatible combinations, required cost increases and reconciliation. |
+| `src/app/api/optimize/route.test.ts` | Decimal serialization, validated numeric payloads, duplicate IDs, invalid JSON, size limits and media type handling. |
 
 ## Browser checks
 

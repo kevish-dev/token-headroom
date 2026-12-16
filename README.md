@@ -45,6 +45,19 @@ Use `findModel` for stable draft keys, `findByApiId` for a host and its native i
 - The local file `.data/intake-budget.json` stores UTC day, attempt count and reserved microdollars. If the file is corrupt or a write fails, extraction stops. Short client windows reset on process restart. Daily totals persist as long as this directory is retained.
 - Unavailable service, invalid output, timeout or an exhausted limit leaves existing workloads intact and the manual form usable.
 
+
+### Cost optimization
+
+The worksheet and `POST /api/optimize` share the same deterministic engine. The endpoint accepts JSON with a `workloads` array of 1–20 validated workloads and an optional `options` object. Each workload uses the same stable model ID and fields as the worksheet, with numbers for request counts, token averages and percentages. `options.requiredCapabilities` can require `"cache"`, `"batch"`, or both on each assigned model. Set `options.allowFullSwitch` to `false` to model a partial migration while keeping the current model on the remaining traffic.
+
+1. **Baseline.** Multiply monthly requests by average input and output tokens and price those separately at the current model’s uncached standard rates. Apply the registry’s long-context bands and use DeepSeek peak rates when request timing is unknown.
+2. **Model eligibility and routing.** Compare keeping the existing model, a full switch, and routing up to 25% of traffic to another model while retaining the current model for the rest. Both routed models must meet the same task-specific quality floor, fit the token averages and satisfy any required capabilities. The registry covers text workloads. Evaluate a real router on representative requests before using the estimate. The scenario assumes the same average tokens and eligible batch share on each model and excludes routing overhead.
+3. **Batch and caching.** For each assigned model, evaluate standard and batch pricing for the share of requests that can wait. Estimate cache savings only for eligible whole prefix tokens and provider-defined blocks. Assume 80% hits on matching, retained prefixes and apply the default write rate when a write is billed. Omit direct DeepSeek cache savings because a repeated-prefix percentage cannot verify a persisted unit. Apply a cache saving to batch requests only when the registry supports combined pricing. Compute that saving at the batch rate.
+4. **Plan and attribution.** Pick the least expensive eligible plan. Attribute the change in list price to the switch or route, then apply batch savings and the incremental cache savings on the selected model allocation. Rank the top three eligible full-switch alternatives by modeled monthly cost. A required upgrade can increase spend. If no allowed plan qualifies, retain the baseline for that workload and mark it unresolved.
+5. **Committed capacity.** Show a separate Meterline scenario which applies the assumed 20% discount once to the remaining eligible optimized spend. Annualized figures multiply monthly totals by 12.
+
+The API returns baseline `monthlyUsd`, `optimizedUsd`, monthly and annual savings, `savingsPercent`, per-workload plans and alternatives, and strategy amounts. `savings` covers the four operational strategies. `strategySavings` adds the hypothetical commitment, and `withCommittedCapacity` gives the corresponding totals. Decimal.js values serialize as decimal strings, which can use scientific notation. Invalid workload data returns HTTP 422, malformed JSON returns 400, unsupported media types return 415, and requests above 16 KiB return 413.
+
 ### Run on the VPS
 
 With production variables configured, apply migrations with `npm run db:deploy`, build with `npm run build`, and run `npm start -- --hostname 127.0.0.1` behind the HTTPS reverse proxy. Use a single Next.js process with a persistent writable `.data` directory across deployments. Multiple replicas would need a shared atomic limiter.
