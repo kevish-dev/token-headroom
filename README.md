@@ -4,35 +4,44 @@ TokenHeadroom is an LLM API cost optimizer for engineers and founders. It estima
 
 ## Start locally
 
-Use Node.js 22.12 or newer and a hosted Supabase project. Copy `.env.example` to `.env.local`, then fill in `DATABASE_URL` from the Supabase dashboard’s **Connect** dialog. Keep TLS enabled and percent-encode special characters in the database password. The session pooler on port `5432` works for both app queries and migrations. If the app uses the transaction pooler on port `6543`, include `pgbouncer=true` on `DATABASE_URL` and set `DIRECT_URL` to the session pooler or direct connection for migrations. [Supabase connection guide](https://supabase.com/docs/guides/database/prisma)
+Use Node.js 22.12 or newer. For the manual worksheet and cost report, run the following commands. Drafts stay in this browser using Zustand and localStorage. The form and extraction endpoint work independently of Supabase.
 
 ```sh
 npm ci
-npm run db:deploy
 npm run dev
 ```
 
-Open [the worksheet](http://localhost:3000). **Load example** fills two workloads with a combined expected baseline of **$560/month**. Then select **Calculate spend** to compare the baseline and projected savings. Edits are saved in your browser.
+Open [the worksheet](http://localhost:3000). **Load example** fills two workloads with a combined expected baseline of **$560/month**. Choose **Calculate spend** to compare the baseline and projected savings. Edit, duplicate or delete individual rows, with up to 20 workloads per worksheet. Changing any row clears the old estimate.
+
+### Database setup
+
+To enable the database health check, use a hosted Supabase project. Create `.env.local` from `.env.example` if needed, then fill in `DATABASE_URL` from the Supabase dashboard’s **Connect** dialog. Keep TLS enabled and percent-encode special characters in the database password. The session pooler on port `5432` works for both app queries and migrations. If the app uses the transaction pooler on port `6543`, include `pgbouncer=true` on `DATABASE_URL` and set `DIRECT_URL` to the session pooler or direct connection for migrations. [Supabase connection guide](https://supabase.com/docs/guides/database/prisma)
+
+After configuring the connection, run `npm run db:status` and apply pending app migrations with `npm run db:deploy` on the intended project.
 
 Prisma stores app tables in the `token_headroom` schema, outside Supabase’s default Data API. Keep the database connection strings server-side. For Supabase connections, the app and Prisma migrations verify TLS using the [Supabase production CA](https://github.com/supabase/cli/blob/develop/apps/cli/src/command-internal/supabase-ca-templates/prod-ca-2021.ts) in `certs/`. To use a CA supplied by your Supabase project, add its absolute path as `sslrootcert` in the relevant connection URL. The [health endpoint](http://localhost:3000/api/health) checks that Prisma can query the migrated `Report` table.
 
-Run `npm run db:status` to check pending migrations. On macOS, both migration commands use a temporary Unix socket for Prisma and verify the upstream Supabase connection with Node’s TLS client.
+On macOS, both migration commands use a temporary Unix socket for Prisma and verify the upstream Supabase connection with Node’s TLS client.
 
 ### Plain-English intake
 
-Install [llama.cpp](https://github.com/ggml-org/llama.cpp) on the same machine as Next.js and start the native server in a separate terminal. The first run downloads the model.
+Set the server-only `GROQ_API_KEY` in `.env.local` using [Groq’s key page](https://console.groq.com/keys), then restart Next.js. Leave it blank or set `INTAKE_ENABLED=false` to use manual entry only. Never use a `NEXT_PUBLIC_` prefix for this key. A paid Groq account can incur charges.
 
-```sh
-llama-server --hf-repo Qwen/Qwen2.5-1.5B-Instruct-GGUF:Q4_K_M \
-  --alias token-headroom-intake --host 127.0.0.1 --port 8080 \
-  --ctx-size 4096 --threads 2 --parallel 1 --n-gpu-layers 0
-```
+**Extract workloads** sends only the typed description as user input to `POST /api/workload/extract`. Groq’s `openai/gpt-oss-20b` returns [strict structured JSON](https://console.groq.com/docs/structured-outputs). Keep sensitive information out of descriptions. A valid result adds up to four editable rows. Check the **Inferred** values, fill **Missing** fields, and confirm each AI row before calculating. Edits and duplicates require fresh review. Unknown values stay blank, including unknown percentages. The raw description stays out of localStorage.
 
-Set `LLAMA_BASE_URL=http://127.0.0.1:8080` in `.env.local` before starting Next.js. Select **Extract workloads**, choose **Add to form**, and check inferred or missing fields before calculating. The manual form works while the model loads or when intake is unavailable. Set `INTAKE_ENABLED=false` to disable the endpoint. Enable `INTAKE_TRUST_PROXY` only behind a trusted reverse proxy that overwrites `X-Real-IP` and is the only public path to Next.js.
+React Hook Form handles field arrays. Zod validates the draft on submission and gives the deterministic optimizer a typed `Workload[]` without inference or review metadata. The registry has 21 models across six provider groups. The DeepSeek V3.2 option uses DeepInfra’s published rates and is labeled accordingly.
+
+### Limits and fallback
+
+- Accept one JSON field, `description`, up to 1,800 characters and 8 KiB of request data. The server allows five seconds to read the body, 20 seconds for Groq and one upstream attempt.
+- Admit one extraction at a time, five per client per fixed ten-minute window and at most 120 per UTC day. By default all traffic uses one local bucket. On a VPS enable `INTAKE_TRUST_PROXY=true` only when the reverse proxy overwrites `X-Real-IP` with the caller’s IP and direct public access to Next.js is blocked.
+- `INTAKE_DAILY_BUDGET_USD` defaults to **$0.25**. Zero, invalid values and settings above $5 disable calls. Before each attempt the server reserves the full 2,048 output tokens and a conservative input allowance of one token per serialized UTF-8 byte plus 1,024 tokens of overhead, at [uncached Groq rates](https://console.groq.com/docs/model/openai/gpt-oss-20b). Failed calls and timeouts retain their reservation. This limits this app’s requests at catalog prices. It does not track other users of the key.
+- The local file `.data/intake-budget.json` stores UTC day, attempt count and reserved microdollars. If the file is corrupt or a write fails, extraction stops. Short client windows reset on process restart. Daily totals persist as long as this directory is retained.
+- Unavailable service, invalid output, timeout or an exhausted limit leaves existing workloads intact and the manual form usable.
 
 ### Run on the VPS
 
-With the production database variables configured, apply migrations with `npm run db:deploy`, build with `npm run build`, and run `npm start -- --hostname 127.0.0.1` behind the HTTPS reverse proxy. Run the native inference server on the same VPS to serve plain-English intake without a metered API.
+With production variables configured, apply migrations with `npm run db:deploy`, build with `npm run build`, and run `npm start -- --hostname 127.0.0.1` behind the HTTPS reverse proxy. Use a single Next.js process with a persistent writable `.data` directory across deployments. Multiple replicas would need a shared atomic limiter.
 
 ## Run the checks
 

@@ -1,10 +1,36 @@
 # Automated checks
 
-Install dependencies with `npm ci` and run `npm test`.
+Run `npm ci` once, then `npm test` for the Vitest suite. The tests mock Groq and use temporary directories for budget files. They need no API keys, database, or external services.
 
-| Test file | Coverage |
+| File | What the tests check |
 | --- | --- |
-| `src/lib/cost.test.ts` | Monthly token arithmetic, aggregation across model providers, fractional token averages and sub-cent amounts, and independence of the on-demand estimate from cache and batch inputs. |
-| `src/lib/workloads.test.ts` | Accepts fractional token averages and explicit zeros. Rejects an unlisted model, missing or fractional request counts, two zero token averages, and percentages above 100. |
+| `src/lib/catalog.test.ts` | Unique model IDs, six or more provider groups with at least three models each, and the host and token limits for DeepSeek V3.2. |
+| `src/lib/workloads.test.ts` | Numeric conversion, explicit zeros, fractional averages, provider/model consistency, token limits, task and quality selection, percentage bounds, unique IDs and the 1–20 row limit. |
+| `src/lib/workload-store.test.ts` | Upgrading old drafts, preserving unfinished edits, recovery from malformed or duplicated rows and in-memory edits when localStorage is blocked. |
+| `src/lib/intake.test.ts` | Distinguishing unknowns from zero, inferred providers, per-row review including duplicates, removing UI metadata and rejecting invalid, inconsistent or oversized model output. |
+| `src/lib/intake-limits.test.ts` | One in-flight request, client and global request ceilings, UTC rollover, restart persistence, worst-case reservations, invalid budgets and damaged state. |
+| `src/app/api/workload/extract/route.test.ts` | Groq endpoint and closed schema, input limits, disabled mode, anonymous and trusted-proxy buckets, rate limiting, truncation, invalid output, upstream errors, timeout and release. |
+| `src/lib/cost.test.ts` | Monthly token arithmetic, aggregation across providers, fractional averages, sub-cent amounts and independence of the baseline from cache and batch eligibility. |
+| `src/lib/optimizer.test.ts` | Equivalent validated engine inputs from manual and reviewed rows. A fully batchable workload with a repeated prefix gets the batch discount once and no additional cache credit. |
 
-The GitHub Actions workflow also runs lint, TypeScript checks, and the production build.
+## Browser checks
+
+Build the app first. The Playwright runner starts a temporary production server on `127.0.0.1:3198` with Groq disabled and closes it afterward.
+
+```sh
+npm run build
+npx playwright install chromium
+npm run test:e2e
+```
+
+If Chrome is already installed, skip the browser download and run `PLAYWRIGHT_CHROMIUM_CHANNEL=chrome npm run test:e2e` on macOS or Linux.
+
+`e2e/workloads.spec.ts` covers five flows.
+
+1. Edit, duplicate, delete and restore workloads at mobile width. Check the $560 example, clear stale estimates and reset the model after changing providers.
+2. Apply a mocked extraction. Preserve unknowns, explicit zero and review requirements across a reload, then calculate after review.
+3. Handle a simulated provider error while keeping an existing manual draft usable.
+4. Return two AI rows after a manual edit. Preserve the edit, invalidate review on change, and keep the correct models and review states after inserting and deleting mixed-provider rows.
+5. Use the real disabled extraction route and finish manually, including an invalid percentage, successful calculation and deleting the last row.
+
+GitHub Actions runs `npm run lint`, `npm run typecheck`, `npm test` and `npm run build`. The browser checks run separately. Successful AI browser responses are fixtures, so live extraction quality and latency require a separate check with a Groq key.
