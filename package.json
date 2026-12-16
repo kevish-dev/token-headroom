@@ -11,6 +11,7 @@
     "start": "next start",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
+    "registry:docs": "vitest run src/lib/registry-docs.test.ts --update",
     "postinstall": "prisma generate",
     "db:deploy": "node scripts/prisma-migrate.mjs deploy",
     "db:status": "node scripts/prisma-migrate.mjs status",

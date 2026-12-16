@@ -31,6 +31,12 @@ Set the server-only `GROQ_API_KEY` in `.env.local` using [Groq’s key page](htt
 
 React Hook Form handles field arrays. Zod validates the draft on submission and gives the deterministic optimizer a typed `Workload[]` without inference or review metadata. The registry has 21 models across six provider groups. The DeepSeek V3.2 option uses DeepInfra’s published rates and is labeled accordingly.
 
+### Model registry
+
+Each provider in `src/lib/registry/` owns its API identifiers, prices, capabilities, limits and per-task benchmark evidence. Add or change a model in its provider file, check the primary sources, then update the verification date in `src/lib/catalog.ts`. Run `npm run registry:docs` to regenerate the [price tables](PRICING_SOURCES.md) and [quality matrix](MODEL_TIERS.md). Review the changed tables and update the example snapshot in [PROMPTS.md](PROMPTS.md) when model names or IDs change.
+
+Use `findModel` for stable draft keys, `findByApiId` for a host and its native identifier, `modelsForProvider` for the worksheet, and `eligibleModels` for non-preview candidates. Price discovery uses `ratesFor`, `batchRatesFor` and `cacheableTokens`. Verify the actual workload fits via `fitsModel` before proposing a switch. These lookups use bundled TypeScript data and do not contact a provider.
+
 ### Limits and fallback
 
 - Accept one JSON field, `description`, up to 1,800 characters and 8 KiB of request data. The server allows five seconds to read the body, 20 seconds for Groq and one upstream attempt.

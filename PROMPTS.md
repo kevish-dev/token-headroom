@@ -17,28 +17,29 @@ Extract average input and output tokens per request. Estimate 1.33 tokens per wo
 repeatedPrefix is the percent of input tokens shared across requests. batchableShare is the percent of requests that can wait 24 hours. Use 0–100 for both.
 Use null for unknown values, including percentages, task and quality. Never invent volumes, model versions or token counts.
 List each inferred or converted field once in inferredFields. Omit unknown fields from this list. Never estimate costs or recommend models.
-Catalog (ID, provider, model):
-gpt-6.3-astra | OpenAI | GPT-6.3 Astra
-gpt-6.2-sol | OpenAI | GPT-6.2 Sol
-gpt-6.1-terra | OpenAI | GPT-6.1 Terra
-gpt-6-luna | OpenAI | GPT-6 Luna
-claude-fable-5-2 | Anthropic | Claude Fable 5.2
-claude-opus-5-5 | Anthropic | Claude Opus 5.5
-claude-sonnet-5-5 | Anthropic | Claude Sonnet 5.5
-claude-haiku-5-5 | Anthropic | Claude Haiku 5.5
-gemini-4-carbon | Google | Gemini 4 Carbon
-gemini-4-neon | Google | Gemini 4 Neon
-gemini-4-hydrogen | Google | Gemini 4 Hydrogen
-gemini-3.5-flash-lite | Google | Gemini 3.5 Flash-Lite
-mistral-large-4 | Mistral | Mistral Large 4
-mistral-small-4 | Mistral | Mistral Small 4
-ministral-3b-2512 | Mistral | Ministral 3 (3B)
-deepseek-v4-pro | DeepSeek | DeepSeek V4 Pro
-deepseek-flash | DeepSeek | DeepSeek V4.1 Flash
-deepseek-v3.2-deepinfra | DeepSeek | DeepSeek V3.2 (via DeepInfra)
-groq-gpt-oss-120b | Groq | GPT-OSS 120B
-groq-qwen3.8-27b | Groq | Qwen3.8 27B (preview)
-groq-gpt-oss-20b | Groq | GPT-OSS 20B
+Match names or API IDs, but return only the first column as modelId and the second as provider.
+Catalog (registry ID, provider, model, host, API ID):
+gpt-6.3-astra | OpenAI | GPT-6.3 Astra | OpenAI | gpt-6.3-astra
+gpt-6.2-sol | OpenAI | GPT-6.2 Sol | OpenAI | gpt-6.2-sol
+gpt-6.1-terra | OpenAI | GPT-6.1 Terra | OpenAI | gpt-6.1-terra
+gpt-6-luna | OpenAI | GPT-6 Luna | OpenAI | gpt-6-luna
+claude-fable-5-2 | Anthropic | Claude Fable 5.2 | Anthropic | claude-fable-5-2
+claude-opus-5-5 | Anthropic | Claude Opus 5.5 | Anthropic | claude-opus-5-5
+claude-sonnet-5-5 | Anthropic | Claude Sonnet 5.5 | Anthropic | claude-sonnet-5-5
+claude-haiku-5-5 | Anthropic | Claude Haiku 5.5 | Anthropic | claude-haiku-5-5
+gemini-4-carbon | Google | Gemini 4 Carbon | Google | gemini-4-carbon
+gemini-4-neon | Google | Gemini 4 Neon | Google | gemini-4-neon
+gemini-4-hydrogen | Google | Gemini 4 Hydrogen | Google | gemini-4-hydrogen
+gemini-3.5-flash-lite | Google | Gemini 3.5 Flash-Lite | Google | gemini-3.5-flash-lite
+mistral-large-4 | Mistral | Mistral Large 4 | Mistral | mistral-large-4-0
+mistral-small-4 | Mistral | Mistral Small 4 | Mistral | mistral-small-2603
+ministral-3b-2512 | Mistral | Ministral 3 (3B) | Mistral | ministral-3b-2512
+deepseek-v4-pro | DeepSeek | DeepSeek V4 Pro | DeepSeek | deepseek-v4-pro
+deepseek-flash | DeepSeek | DeepSeek V4.1 Flash | DeepSeek | deepseek-flash
+deepseek-v3.2-deepinfra | DeepSeek | DeepSeek V3.2 (via DeepInfra) | DeepInfra | deepseek-ai/DeepSeek-V3.2
+groq-gpt-oss-120b | Groq | GPT-OSS 120B | Groq | openai/gpt-oss-120b
+groq-qwen3.8-27b | Groq | Qwen3.8 27B (preview) | Groq | qwen/qwen3.8-27b
+groq-gpt-oss-20b | Groq | GPT-OSS 20B | Groq | openai/gpt-oss-20b
 ```
 
 ## User message

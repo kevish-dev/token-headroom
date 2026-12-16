@@ -4,14 +4,15 @@ Run `npm ci` once, then `npm test` for the Vitest suite. The tests mock Groq and
 
 | File | What the tests check |
 | --- | --- |
-| `src/lib/catalog.test.ts` | Unique model IDs, six or more provider groups with at least three models each, and the host and token limits for DeepSeek V3.2. |
+| `src/lib/catalog.test.ts` | Model schema, unique stable and hosted IDs, coverage, token boundaries, model filtering, tier eligibility, price bands, cache granularity and batch interactions. |
+| `src/lib/registry-docs.test.ts` | Compares both root Markdown guides with the registry. Use `npm run registry:docs` after source review to update them. |
 | `src/lib/workloads.test.ts` | Numeric conversion, explicit zeros, fractional averages, provider/model consistency, token limits, task and quality selection, percentage bounds, unique IDs and the 1–20 row limit. |
 | `src/lib/workload-store.test.ts` | Upgrading old drafts, preserving unfinished edits, recovery from malformed or duplicated rows and in-memory edits when localStorage is blocked. |
 | `src/lib/intake.test.ts` | Distinguishing unknowns from zero, inferred providers, per-row review including duplicates, removing UI metadata and rejecting invalid, inconsistent or oversized model output. |
 | `src/lib/intake-limits.test.ts` | One in-flight request, client and global request ceilings, UTC rollover, restart persistence, worst-case reservations, invalid budgets and damaged state. |
 | `src/app/api/workload/extract/route.test.ts` | Groq endpoint and closed schema, input limits, disabled mode, anonymous and trusted-proxy buckets, rate limiting, truncation, invalid output, upstream errors, timeout and release. |
 | `src/lib/cost.test.ts` | Monthly token arithmetic, aggregation across providers, fractional averages, sub-cent amounts and independence of the baseline from cache and batch eligibility. |
-| `src/lib/optimizer.test.ts` | Equivalent validated engine inputs from manual and reviewed rows. A fully batchable workload with a repeated prefix gets the batch discount once and no additional cache credit. |
+| `src/lib/optimizer.test.ts` | Equivalent validated inputs from manual and reviewed rows. Groq batches get no additional cache credit. Gemini cache credits use the discounted batch rate and reconcile to total savings. |
 
 ## Browser checks
 
