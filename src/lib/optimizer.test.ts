@@ -25,3 +25,20 @@ it("prices equivalent manual and reviewed rows identically without stacking cach
   expect(estimate.savings.cache).toBe(0);
   expect(estimate.optimizedUsd).toBeCloseTo(0.35);
 });
+
+it("attributes cache savings to the batch price when both discounts apply", () => {
+  // High-quality extraction keeps the candidate set to models supported by that benchmark.
+  const row = {
+    ...emptyWorkload(crypto.randomUUID()), provider: "Google", modelId: "gemini-4-hydrogen",
+    task: "classification", quality: "frontier", monthlyRequests: "1000",
+    inputTokens: "5000", outputTokens: "0", repeatedPrefix: "100", batchableShare: "100",
+  };
+  const report = optimizeWorkloads(worksheetSchema.parse({ workloads: [row] }).workloads);
+  expect(report.lines[0].chosen.kind).toBe("keep");
+  // Five million tokens at $1.50. The 80% hit share saves $0.75 - $0.0375 per million.
+  expect(report.monthlyUsd).toBeCloseTo(7.5);
+  expect(report.savings.batch).toBeCloseTo(3.75);
+  expect(report.savings.cache).toBeCloseTo(2.85);
+  expect(report.optimizedUsd).toBeCloseTo(0.90);
+  expect(report.monthlySavings).toBeCloseTo(report.savings.batch + report.savings.cache);
+});

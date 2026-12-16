@@ -1,4 +1,4 @@
-import { catalog, fitsModel, ratesFor, type PricedModel } from "./catalog";
+import { batchRatesFor, cacheableTokens, catalog, fitsModel, meetsQuality, ratesFor, type PricedModel, type Rates } from "./catalog";
 import { estimateBaseline, tokenCost } from "./cost";
 import { minimumTier, tierFor } from "./model-tiers";
 import type { Workload } from "./workloads";
@@ -17,23 +17,34 @@ export const leverNames = {
 type Lever = keyof typeof leverNames;
 type Allocation = { model: PricedModel; requests: number };
 
+function cacheSaving(rates: Rates, tokens: number) {
+  if (rates.cacheRead === undefined || !tokens) return 0;
+  const average = cacheHitShare * rates.cacheRead +
+    (1 - cacheHitShare) * (rates.cacheWrite ?? rates.inputUsdPerMillion);
+  return tokenCost(tokens, Math.max(0, rates.inputUsdPerMillion - average));
+}
+
 function estimateAllocation(workload: Workload, { model, requests }: Allocation) {
   const rates = ratesFor(model, workload.inputTokens);
   const prefix = workload.inputTokens * workload.repeatedPrefix / 100;
-  const blockSize = model.cacheBlock ?? 1;
-  const reusableTokens = Math.floor(prefix / blockSize) * blockSize;
+  // Scenario assumption for DeepSeek: the repeated prefix became a complete persisted unit.
+  const reusableTokens = cacheableTokens(model, prefix, true);
   const listPerRequest = tokenCost(workload.inputTokens, rates.inputUsdPerMillion) +
     tokenCost(workload.outputTokens, rates.outputUsdPerMillion);
-  const canCache = reusableTokens >= (model.minimumCachePrefix ?? Infinity) && rates.cacheRead !== undefined;
-  const cachePrice = cacheHitShare * (rates.cacheRead ?? rates.inputUsdPerMillion) +
-    (1 - cacheHitShare) * (rates.cacheWrite ?? rates.inputUsdPerMillion);
-  const cachePerRequest = canCache ? tokenCost(reusableTokens, Math.max(0, rates.inputUsdPerMillion - cachePrice)) : 0;
-  const batchPerRequest = listPerRequest * (1 - (model.batch ?? 1));
-
-  // One request is either batch-priced or synchronous. Use batch only where it improves on caching.
-  const batched = batchPerRequest > cachePerRequest ? requests * workload.batchableShare / 100 : 0;
+  const cachePerRequest = cacheSaving(rates, reusableTokens);
+  const batchRates = batchRatesFor(model, workload.inputTokens);
+  const batchList = batchRates
+    ? tokenCost(workload.inputTokens, batchRates.inputUsdPerMillion) +
+      tokenCost(workload.outputTokens, batchRates.outputUsdPerMillion)
+    : listPerRequest;
+  const batchPerRequest = listPerRequest - batchList;
+  // Only providers with a documented combined rate can earn this second saving.
+  // It is measured against the discounted batch input rate, never against full list twice.
+  const cacheInBatch = batchRates ? cacheSaving(batchRates, reusableTokens) : 0;
+  const batched = batchPerRequest + cacheInBatch > cachePerRequest
+    ? requests * workload.batchableShare / 100 : 0;
   const batch = batched * batchPerRequest;
-  const cache = (requests - batched) * cachePerRequest;
+  const cache = (requests - batched) * cachePerRequest + batched * cacheInBatch;
   const listUsd = requests * listPerRequest;
 
   return { listUsd, batch, cache, monthlyUsd: Math.max(0, listUsd - batch - cache) };
@@ -56,10 +67,10 @@ export function optimizeWorkloads(workloads: Workload[]) {
     const requests = workload.monthlyRequests;
     const currentTier = tierFor(current.id, workload.task);
     const keep = estimateAllocation(workload, { model: current, requests });
-    const candidates = (catalog as readonly PricedModel[])
+    const candidates = catalog
       .filter((model) => model.id !== current.id && !model.preview && fitsModel(model, workload.inputTokens, workload.outputTokens))
       .map((model) => ({ ...estimateAllocation(workload, { model, requests }), model, tier: tierFor(model.id, workload.task) }));
-    const options = candidates.filter((option) => option.tier >= required).sort(comparePlans);
+    const options = candidates.filter(({ model }) => meetsQuality(model, workload.task, workload.quality)).sort(comparePlans);
     const plans: Plan[] = [{ kind: "keep", model: current, ...keep }];
     for (const option of options) {
       if (option.listUsd <= line.monthlyUsd) plans.push({ kind: "switch", ...option });

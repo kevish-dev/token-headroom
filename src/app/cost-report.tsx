@@ -111,7 +111,8 @@ export function ReportDetails({ result }: { result: Report }) {
       ))}
       <details className="report-method">
         <summary>How the estimate works</summary>
-        <p>Compare the listed model, an eligible full switch, and routing. Price the selected models first, use batch on requests that can wait when it beats caching, then apply caching to the remaining synchronous traffic. Cached prompts assume {cacheHitShare * 100}% repeat hits on eligible shared prefixes, with published write rates where applicable.</p>
+        <p>Compare keeping the model, switching and routing. For requests that can wait, use batch when it beats synchronous processing. Apply cache savings to batch rates only where the provider publishes a combined discount.</p>
+        <p>We assume {cacheHitShare * 100}% hits on eligible prefixes, default write retention and complete persisted prefixes for DeepSeek. DeepSeek uses peak rates when request times are unknown. The baseline uses uncached standard text rates.</p>
         <p>Routing assumes the easiest {routingPercent}% can be identified and evaluated separately. The estimate uses the same token averages across models. Annual savings assume constant volume and rates.</p>
       </details>
     </section>
