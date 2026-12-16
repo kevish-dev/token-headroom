@@ -101,6 +101,11 @@ export const catalog = [
     rates: rates(0.3, 1.2, 0.006), limits: [1_000_000, 384_000], minimumCachePrefix: 256,
   },
   {
+    id: "deepseek-v3.2-deepinfra", name: "DeepSeek V3.2 (via DeepInfra)", provider: "DeepSeek",
+    pricingUrl: "https://deepinfra.com/deepseek-ai/DeepSeek-V3.2",
+    rates: rates(0.26, 0.38, 0.13), limits: [163_840, 147_456], minimumCachePrefix: 1_024,
+  },
+  {
     id: "groq-gpt-oss-120b", name: "GPT-OSS 120B", provider: "Groq", pricingUrl: sources.Groq,
     rates: rates(0.33, 0.71, 0.165), limits: [131_072, 65_536], minimumCachePrefix: 1_024, batch: 0.5,
   },
@@ -114,6 +119,8 @@ export const catalog = [
   },
 ] as const satisfies readonly CatalogModel[];
 
+export type Provider = CatalogModel["provider"];
+export const providers = Array.from(new Set(catalog.map((model) => model.provider)));
 export type ModelId = (typeof catalog)[number]["id"];
 export type PricedModel = CatalogModel & { id: ModelId };
 

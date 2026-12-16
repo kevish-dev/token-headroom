@@ -25,6 +25,7 @@ const tiers: Record<ModelId, readonly [QualityTier, QualityTier, QualityTier, Qu
   "ministral-3b-2512":   [1, 1, 1, 1, 1, 1],
   "deepseek-v4-pro":     [2, 2, 2, 3, 2, 3],
   "deepseek-flash":      [2, 2, 2, 3, 2, 2],
+  "deepseek-v3.2-deepinfra": [2, 2, 2, 2, 2, 2],
   "groq-gpt-oss-120b":   [2, 2, 2, 2, 2, 2],
   "groq-qwen3.8-27b":    [2, 2, 2, 2, 2, 2],
   "groq-gpt-oss-20b":    [1, 2, 1, 1, 1, 1],
