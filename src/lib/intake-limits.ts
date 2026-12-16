@@ -1,42 +1,88 @@
+import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import { z } from "zod";
+import { findModel } from "./catalog";
+
+export const maxCompletionTokens = 2_048;
 const tenMinutes = 10 * 60 * 1_000;
-const day = 24 * 60 * 60 * 1_000;
+const ledgerSchema = z.strictObject({
+  day: z.int().nonnegative(),
+  requests: z.int().nonnegative(),
+  reservedMicroUsd: z.int().nonnegative(),
+});
 
-// A single Next.js process owns the inference slot and fixed-window quotas.
-const runtime = globalThis as typeof globalThis & {
-  tokenHeadroomIntake?: {
-    active: boolean;
-    dailyWindow: number;
-    dailyCount: number;
-    clientWindow: number;
-    clients: Map<string, number>;
-  };
-};
-
-export function reserveIntake(client: string, now = Date.now()) {
-  const state = runtime.tokenHeadroomIntake ??= {
-    active: false,
-    dailyWindow: -1,
-    dailyCount: 0,
-    clientWindow: -1,
-    clients: new Map<string, number>(),
-  };
-
-  const dailyWindow = Math.floor(now / day);
-  const clientWindow = Math.floor(now / tenMinutes);
-  if (state.dailyWindow !== dailyWindow) {
-    state.dailyWindow = dailyWindow;
-    state.dailyCount = 0;
-  }
-  if (state.clientWindow !== clientWindow) {
-    state.clientWindow = clientWindow;
-    state.clients.clear();
-  }
-
-  const clientCount = state.clients.get(client) ?? 0;
-  if (state.active || state.dailyCount >= 120 || clientCount >= 5) return null;
-
-  state.active = true;
-  state.dailyCount++;
-  state.clients.set(client, clientCount + 1);
-  return () => { state.active = false; };
+function dailyBudgetMicroUsd() {
+  const setting = process.env.INTAKE_DAILY_BUDGET_USD?.trim() ?? "0.25";
+  const usd = Number(setting);
+  if (!/^(?:\d+|\d*\.\d+)$/.test(setting) || usd > 5) return 0;
+  return Math.floor(usd * 1_000_000);
 }
+
+async function charge(directory: string, day: number, promptBytes: number) {
+  const rates = findModel("groq-gpt-oss-20b")?.rates;
+  if (!rates || !Number.isSafeInteger(promptBytes) || promptBytes <= 0) return false;
+
+  // One token per UTF-8 byte of the serialized payload, plus chat template
+  // overhead. Reserve all completion tokens, even on errors or timeouts.
+  const amount = Math.ceil(
+    (promptBytes + 1_024) * rates.inputUsdPerMillion + maxCompletionTokens * rates.outputUsdPerMillion,
+  );
+  const budget = dailyBudgetMicroUsd();
+  if (amount > budget) return false;
+
+  const path = join(directory, "intake-budget.json");
+  let ledger = { day, requests: 0, reservedMicroUsd: 0 };
+  try {
+    const previous = ledgerSchema.parse(JSON.parse(await readFile(path, "utf8")));
+    if (previous.day > day) return false;
+    if (previous.day === day) ledger = previous;
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+  }
+
+  if (ledger.requests >= 120 || ledger.reservedMicroUsd + amount > budget) return false;
+  ledger.requests++;
+  ledger.reservedMicroUsd += amount;
+  await mkdir(directory, { recursive: true, mode: 0o700 });
+  await writeFile(path + ".tmp", JSON.stringify(ledger), { mode: 0o600, flush: true });
+  await rename(path + ".tmp", path);
+  return true;
+}
+
+// One Next.js process owns the slot and client windows. Only the UTC daily
+// totals persist across restarts. Never send a request before the write succeeds.
+export function createIntakeLimiter(directory: string) {
+  const clients = new Map<string, number>();
+  let clientWindow = -1;
+  let active: (() => void) | undefined;
+
+  return async (client: string, promptBytes: number) => {
+    if (active) return null;
+    const now = Date.now();
+    const window = Math.floor(now / tenMinutes);
+    if (window !== clientWindow) {
+      clientWindow = window;
+      clients.clear();
+    }
+    const count = clients.get(client) ?? 0;
+    if (count >= 5) return null;
+
+    const release = () => {
+      if (active === release) active = undefined;
+    };
+    active = release;
+    const day = Math.floor(now / 86_400_000);
+    const allowed = await charge(directory, day, promptBytes).catch(() => false);
+    if (!allowed) {
+      release();
+      return null;
+    }
+    clients.set(client, count + 1);
+    return release;
+  };
+}
+
+const runtime = globalThis as typeof globalThis & {
+  reserveGroqIntake?: ReturnType<typeof createIntakeLimiter>;
+};
+export const reserveIntake = runtime.reserveGroqIntake ??= createIntakeLimiter(".data");

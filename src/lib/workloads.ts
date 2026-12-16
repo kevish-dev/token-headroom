@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { findModel, fitsModel, type ModelId } from "./catalog";
+import { catalog, findModel, fitsModel, providers } from "./catalog";
 
 export const tasks = {
   chat: "Chat",
@@ -18,13 +18,17 @@ export const qualityRequirements = {
 
 export const maxWorkloads = 20;
 export const workloadFields = [
-  "modelId", "monthlyRequests", "inputTokens", "outputTokens",
+  "provider", "modelId", "monthlyRequests", "inputTokens", "outputTokens",
   "task", "quality", "repeatedPrefix", "batchableShare",
 ] as const;
 export type WorkloadField = (typeof workloadFields)[number];
 
-export const taskSchema = z.enum(Object.keys(tasks) as (keyof typeof tasks)[]);
-export const qualitySchema = z.enum(Object.keys(qualityRequirements) as (keyof typeof qualityRequirements)[]);
+export const providerSchema = z.enum(providers, { error: "Choose a provider." });
+export const modelSchema = z.enum(catalog.map((model) => model.id), { error: "Choose a current model." });
+export const taskSchema = z.enum(Object.keys(tasks) as (keyof typeof tasks)[], { error: "Choose a task type." });
+export const qualitySchema = z.enum(Object.keys(qualityRequirements) as (keyof typeof qualityRequirements)[], {
+  error: "Choose a quality requirement.",
+});
 
 function numberField(label: string, rule: z.ZodNumber) {
   return z.string().trim().min(1, `Enter ${label}.`)
@@ -35,33 +39,46 @@ function numberField(label: string, rule: z.ZodNumber) {
 
 export const tokenAverage = z.number().min(0).max(1_000_000, "Enter up to 1,000,000 tokens.");
 export const workloadPercent = z.number().min(0).max(100, "Enter a percentage from 0 to 100.");
-
 export const monthlyRequestCount = z.number().int("Enter a whole request count.")
   .min(1, "Enter at least 1 request.").max(1_000_000_000, "Enter up to 1 billion requests.");
 
-const workloadDraftSchema = z.object({
+// Drafts can be incomplete. Only the submission schema converts text to numbers.
+export const workloadDraftSchema = z.object({
   id: z.uuid(),
+  provider: providerSchema.or(z.literal("")),
   modelId: z.string(),
   monthlyRequests: z.string(),
   inputTokens: z.string(),
   outputTokens: z.string(),
-  task: taskSchema,
-  quality: qualitySchema,
+  task: taskSchema.or(z.literal("")),
+  quality: qualitySchema.or(z.literal("")),
   repeatedPrefix: z.string(),
   batchableShare: z.string(),
-  inferredFields: z.array(z.enum(workloadFields)).max(workloadFields.length).optional(),
+  source: z.enum(["manual", "ai"]),
+  inferredFields: z.array(z.enum(workloadFields)).max(workloadFields.length),
+  reviewed: z.boolean(),
 });
+export type WorkloadDraft = z.infer<typeof workloadDraftSchema>;
 
-export const workloadDraftsSchema = z.array(workloadDraftSchema).min(1).max(maxWorkloads)
-  .refine((rows) => new Set(rows.map((row) => row.id)).size === rows.length);
+function distinctIds(rows: { id: string }[]) {
+  return new Set(rows.map((row) => row.id)).size === rows.length;
+}
 
-export const workloadFormSchema = z.array(workloadDraftSchema.extend({
-  modelId: z.custom<ModelId>((value) => typeof value === "string" && Boolean(findModel(value)), "Choose a current model."),
+export const workloadDraftsSchema = z.array(workloadDraftSchema).min(1).max(maxWorkloads).refine(distinctIds);
+
+const validatedRow = workloadDraftSchema.extend({
+  provider: workloadDraftSchema.shape.provider.pipe(providerSchema),
+  modelId: z.string().pipe(modelSchema),
+  task: workloadDraftSchema.shape.task.pipe(taskSchema),
+  quality: workloadDraftSchema.shape.quality.pipe(qualitySchema),
   monthlyRequests: numberField("monthly requests", monthlyRequestCount),
   inputTokens: numberField("average input tokens", tokenAverage),
   outputTokens: numberField("average output tokens", tokenAverage),
   repeatedPrefix: numberField("repeated input", workloadPercent),
   batchableShare: numberField("requests that can wait", workloadPercent),
+}).refine((row) => findModel(row.modelId)?.provider === row.provider, {
+  path: ["modelId"],
+  message: "Choose a model from the selected provider.",
 }).refine((row) => row.inputTokens + row.outputTokens > 0, {
   path: ["inputTokens"],
   message: "Enter at least one nonzero token average.",
@@ -71,14 +88,23 @@ export const workloadFormSchema = z.array(workloadDraftSchema.extend({
 }, {
   path: ["inputTokens"],
   message: "Input and output token averages must fit the selected model’s limits.",
-})).min(1).max(maxWorkloads);
+}).refine((row) => row.source === "manual" || row.reviewed, {
+  path: ["reviewed"],
+  message: "Review this AI workload before calculating.",
+}).transform((row) => ({
+  id: row.id, provider: row.provider, modelId: row.modelId, task: row.task, quality: row.quality,
+  monthlyRequests: row.monthlyRequests, inputTokens: row.inputTokens, outputTokens: row.outputTokens,
+  repeatedPrefix: row.repeatedPrefix, batchableShare: row.batchableShare,
+}));
 
-export type WorkloadDraft = z.infer<typeof workloadDraftSchema>;
-export type Workload = z.infer<typeof workloadFormSchema>[number];
+export const workloadFormSchema = z.array(validatedRow).min(1).max(maxWorkloads).refine(distinctIds);
+export const worksheetSchema = z.object({ workloads: workloadFormSchema });
+export type Workload = z.output<typeof validatedRow>;
 
 export function emptyWorkload(id: string): WorkloadDraft {
   return {
     id,
+    provider: "",
     modelId: "",
     monthlyRequests: "",
     inputTokens: "",
@@ -87,5 +113,17 @@ export function emptyWorkload(id: string): WorkloadDraft {
     quality: "adequate",
     repeatedPrefix: "0",
     batchableShare: "0",
+    source: "manual",
+    inferredFields: [],
+    reviewed: false,
   };
+}
+
+export function isEmptyWorkload(row: WorkloadDraft) {
+  const defaults = emptyWorkload(row.id);
+  return row.source === "manual" && workloadFields.every((key) => row[key] === defaults[key]);
+}
+
+export function duplicateWorkload(row: WorkloadDraft): WorkloadDraft {
+  return { ...row, id: crypto.randomUUID(), inferredFields: [...row.inferredFields], reviewed: false };
 }

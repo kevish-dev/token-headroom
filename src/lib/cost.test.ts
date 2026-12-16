@@ -4,6 +4,7 @@ import type { Workload } from "./workloads";
 
 const support: Workload = {
   id: "00000000-0000-4000-8000-000000000001",
+  provider: "OpenAI",
   modelId: "gpt-6.2-sol",
   monthlyRequests: 40_000,
   inputTokens: 1_500,
@@ -23,7 +24,7 @@ describe("estimateBaseline", () => {
 
   it("adds workloads using their respective providers’ prices", () => {
     const result = estimateBaseline([support, {
-      ...support, modelId: "claude-sonnet-5-5", monthlyRequests: 200_000, inputTokens: 350, outputTokens: 50,
+      ...support, provider: "Anthropic", modelId: "claude-sonnet-5-5", monthlyRequests: 200_000, inputTokens: 350, outputTokens: 50,
     }]);
     expect(result.lines.map((line) => line.monthlyUsd)).toEqual([320, 240]);
     expect(result.monthlyUsd).toBe(560);

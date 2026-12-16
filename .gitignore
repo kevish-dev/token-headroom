@@ -15,3 +15,6 @@ test-results/
 
 *.gguf
 .DS_Store
+
+# Local Groq budget reservations
+/.data/
