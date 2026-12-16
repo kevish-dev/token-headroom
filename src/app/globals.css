@@ -111,3 +111,14 @@ body {
 .model-options li p { margin-top: .3rem; font-size: .78rem; }
 .report-method { padding-block: .4rem; }
 .report-method summary { cursor: pointer; color: var(--green); font-size: .92rem; font-weight: 680; }
+
+.intake { margin-bottom: 1.35rem; padding: clamp(.85rem, 3vw, 1.35rem); border: 1px solid #c4d3bf; border-radius: 14px; background: #edf3e7; }
+.intake h2 { margin: 0 0 .35rem; font-size: 1.12rem; font-weight: 720; letter-spacing: -.03em; }
+.intake-label { display: block; margin: 0 0 .55rem; font-size: .84rem; color: var(--muted); }
+.intake textarea { display: block; width: 100%; min-height: 5.7rem; resize: vertical; padding: .65rem .75rem; border: 1px solid #a7b1a4; border-radius: 8px; background: #fff; font: inherit; font-size: .88rem; }
+.intake textarea::placeholder { color: #657165; }
+.intake-actions { display: flex; flex-wrap: wrap; gap: .55rem; margin-top: .65rem; }
+.intake-status { font-size: .84rem; margin-top: .55rem; color: var(--green); }
+.intake-status:empty { margin-top: 0; }
+.field-label { display: flex; align-items: baseline; gap: .4rem; flex-wrap: wrap; }
+.inferred { color: #295638; background: #e8f1e2; border-radius: 3px; padding: .05rem .24rem; font-size: .66rem; font-weight: 650; }

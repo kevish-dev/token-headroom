@@ -2,9 +2,11 @@
 
 import { useState, type FormEvent, type ReactNode } from "react";
 import { catalog } from "@/lib/catalog";
+import { extractionToDraft } from "@/lib/intake";
+import { PlainEnglishIntake } from "./plain-english-intake";
 import {
   emptyWorkload, maxWorkloads, qualityRequirements, tasks, workloadDraftsSchema,
-  workloadFormSchema, type Workload, type WorkloadDraft,
+  workloadFields, workloadFormSchema, type Workload, type WorkloadDraft, type WorkloadField,
 } from "@/lib/workloads";
 
 const storageKey = "token-headroom:workload-draft:v1";
@@ -21,7 +23,6 @@ function readDraft() {
   }
 }
 
-type DraftField = Exclude<keyof WorkloadDraft, "id">;
 type Errors = Record<string, string>;
 
 const volumeFields = [
@@ -37,10 +38,12 @@ const shareFields = [
 
 type NumberField = (typeof volumeFields)[number] | (typeof shareFields)[number];
 
-function Field({ id, label, error, children }: { id: string; label: string; error?: string; children: ReactNode }) {
+function Field({ id, label, error, inferred, children }: { id: string; label: string; error?: string; inferred?: boolean; children: ReactNode }) {
   return (
     <div className="field">
-      <label htmlFor={id}>{label}</label>
+      <div className="field-label"><label htmlFor={id}>{label}</label>
+        {inferred && <span className="inferred" id={`${id}-inferred`}>Inferred</span>}
+      </div>
       {children}
       {error && <span id={`${id}-error`} className="field-error">{error}</span>}
     </div>
@@ -51,19 +54,20 @@ function WorkloadFields({ row, index, errors, onChange, onRemove }: {
   row: WorkloadDraft;
   index: number;
   errors: Errors;
-  onChange: (field: DraftField, value: string) => void;
+  onChange: (field: WorkloadField, value: string) => void;
   onRemove?: () => void;
 }) {
-  const idFor = (field: DraftField) => `${row.id}-${field}`;
-  const access = (field: DraftField) => ({
-    id: idFor(field),
-    "aria-invalid": Boolean(errors[idFor(field)]),
-    "aria-describedby": errors[idFor(field)] ? `${idFor(field)}-error` : undefined,
-  });
+  const idFor = (field: WorkloadField) => `${row.id}-${field}`;
+  const inferred = (field: WorkloadField) => row.inferredFields?.includes(field) ?? false;
+  const access = (field: WorkloadField) => {
+    const id = idFor(field);
+    const description = [inferred(field) && `${id}-inferred`, errors[id] && `${id}-error`].filter(Boolean).join(" ");
+    return { id, "aria-invalid": Boolean(errors[id]), "aria-describedby": description || undefined };
+  };
 
   function renderNumber(field: NumberField) {
     return (
-      <Field key={field.name} id={idFor(field.name)} label={field.label} error={errors[idFor(field.name)]}>
+      <Field key={field.name} id={idFor(field.name)} label={field.label} inferred={inferred(field.name)} error={errors[idFor(field.name)]}>
         <div className="unit-input">
           <input {...access(field.name)} type="number" inputMode={field.step === 1 ? "numeric" : "decimal"}
             min={0} step={field.step} value={row[field.name]} placeholder={field.placeholder}
@@ -81,7 +85,7 @@ function WorkloadFields({ row, index, errors, onChange, onRemove }: {
         {onRemove && <button className="text-button remove" type="button" aria-label={`Remove workload ${index + 1}`} onClick={onRemove}>Remove</button>}
       </div>
       <div className="workload-fields">
-        <Field id={idFor("modelId")} label="Current model" error={errors[idFor("modelId")]}>
+        <Field id={idFor("modelId")} label="Current model" inferred={inferred("modelId")} error={errors[idFor("modelId")]}>
           <select {...access("modelId")} value={row.modelId} onChange={(event) => onChange("modelId", event.target.value)} required>
             <option value="">Choose a model</option>
             {providers.map((provider) => (
@@ -94,13 +98,13 @@ function WorkloadFields({ row, index, errors, onChange, onRemove }: {
           </select>
         </Field>
         {volumeFields.map(renderNumber)}
-        <Field id={idFor("task")} label="Task type">
-          <select id={idFor("task")} value={row.task} onChange={(event) => onChange("task", event.target.value)}>
+        <Field id={idFor("task")} label="Task type" inferred={inferred("task")}>
+          <select {...access("task")} value={row.task} onChange={(event) => onChange("task", event.target.value)}>
             {Object.entries(tasks).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
           </select>
         </Field>
-        <Field id={idFor("quality")} label="Quality requirement">
-          <select id={idFor("quality")} value={row.quality} onChange={(event) => onChange("quality", event.target.value)}>
+        <Field id={idFor("quality")} label="Quality requirement" inferred={inferred("quality")}>
+          <select {...access("quality")} value={row.quality} onChange={(event) => onChange("quality", event.target.value)}>
             {Object.entries(qualityRequirements).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
           </select>
         </Field>
@@ -117,6 +121,9 @@ export function WorkloadForm({ onEstimate, onEdit }: {
   const [workloads, setWorkloads] = useState(readDraft);
   const [errors, setErrors] = useState<Errors>({});
   const [canSave, setCanSave] = useState(true);
+  const defaults = emptyWorkload(workloads[0].id);
+  const isBlankDraft = workloads.length === 1 && !workloads[0].inferredFields?.length &&
+    workloadFields.every((field) => workloads[0][field] === defaults[field]);
 
   function update(next: WorkloadDraft[]) {
     setWorkloads(next);
@@ -159,16 +166,22 @@ export function WorkloadForm({ onEstimate, onEdit }: {
 
   return (
     <form noValidate onSubmit={submit} aria-labelledby="workload-heading">
+      <PlainEnglishIntake availableRows={maxWorkloads - (isBlankDraft ? 0 : workloads.length)}
+        onApply={({ workloads: extracted }) => {
+          const drafts = extracted.map((row) => extractionToDraft(row, crypto.randomUUID()));
+          update([...(isBlankDraft ? [] : workloads), ...drafts]);
+        }} />
       <div className="section-heading">
         <h2 id="workload-heading">Workloads</h2>
-        {workloads.length === 1 && !workloads[0].modelId && !workloads[0].monthlyRequests &&
-          !workloads[0].inputTokens && !workloads[0].outputTokens && (
+        {isBlankDraft && (
           <button className="text-button" type="button" onClick={loadExample}>Load example <span aria-hidden="true">↗</span></button>
         )}
       </div>
       {workloads.map((row, index) => (
         <WorkloadFields key={row.id} row={row} index={index} errors={errors}
-          onChange={(field, value) => update(workloads.map((item) => item.id === row.id ? { ...item, [field]: value } : item))}
+          onChange={(field, value) => update(workloads.map((item) => item.id === row.id ? {
+            ...item, [field]: value, inferredFields: item.inferredFields?.filter((inferred) => inferred !== field),
+          } : item))}
           onRemove={workloads.length > 1 ? () => update(workloads.filter((item) => item.id !== row.id)) : undefined} />
       ))}
       {Object.keys(errors).length > 0 && <p className="field-error form-error" role="alert">Check the highlighted fields and try again.</p>}

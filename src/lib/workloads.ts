@@ -17,6 +17,14 @@ export const qualityRequirements = {
 };
 
 export const maxWorkloads = 20;
+export const workloadFields = [
+  "modelId", "monthlyRequests", "inputTokens", "outputTokens",
+  "task", "quality", "repeatedPrefix", "batchableShare",
+] as const;
+export type WorkloadField = (typeof workloadFields)[number];
+
+export const taskSchema = z.enum(Object.keys(tasks) as (keyof typeof tasks)[]);
+export const qualitySchema = z.enum(Object.keys(qualityRequirements) as (keyof typeof qualityRequirements)[]);
 
 function numberField(label: string, rule: z.ZodNumber) {
   return z.string().trim().min(1, `Enter ${label}.`)
@@ -25,8 +33,11 @@ function numberField(label: string, rule: z.ZodNumber) {
     .pipe(rule);
 }
 
-const tokens = z.number().min(0).max(1_000_000, "Enter up to 1,000,000 tokens.");
-const percent = z.number().min(0).max(100, "Enter a percentage from 0 to 100.");
+export const tokenAverage = z.number().min(0).max(1_000_000, "Enter up to 1,000,000 tokens.");
+export const workloadPercent = z.number().min(0).max(100, "Enter a percentage from 0 to 100.");
+
+export const monthlyRequestCount = z.number().int("Enter a whole request count.")
+  .min(1, "Enter at least 1 request.").max(1_000_000_000, "Enter up to 1 billion requests.");
 
 const workloadDraftSchema = z.object({
   id: z.uuid(),
@@ -34,10 +45,11 @@ const workloadDraftSchema = z.object({
   monthlyRequests: z.string(),
   inputTokens: z.string(),
   outputTokens: z.string(),
-  task: z.enum(Object.keys(tasks) as (keyof typeof tasks)[]),
-  quality: z.enum(Object.keys(qualityRequirements) as (keyof typeof qualityRequirements)[]),
+  task: taskSchema,
+  quality: qualitySchema,
   repeatedPrefix: z.string(),
   batchableShare: z.string(),
+  inferredFields: z.array(z.enum(workloadFields)).max(workloadFields.length).optional(),
 });
 
 export const workloadDraftsSchema = z.array(workloadDraftSchema).min(1).max(maxWorkloads)
@@ -45,11 +57,11 @@ export const workloadDraftsSchema = z.array(workloadDraftSchema).min(1).max(maxW
 
 export const workloadFormSchema = z.array(workloadDraftSchema.extend({
   modelId: z.custom<ModelId>((value) => typeof value === "string" && Boolean(findModel(value)), "Choose a current model."),
-  monthlyRequests: numberField("monthly requests", z.number().int("Enter a whole request count.").min(1, "Enter at least 1 request.").max(1_000_000_000, "Enter up to 1 billion requests.")),
-  inputTokens: numberField("average input tokens", tokens),
-  outputTokens: numberField("average output tokens", tokens),
-  repeatedPrefix: numberField("repeated input", percent),
-  batchableShare: numberField("requests that can wait", percent),
+  monthlyRequests: numberField("monthly requests", monthlyRequestCount),
+  inputTokens: numberField("average input tokens", tokenAverage),
+  outputTokens: numberField("average output tokens", tokenAverage),
+  repeatedPrefix: numberField("repeated input", workloadPercent),
+  batchableShare: numberField("requests that can wait", workloadPercent),
 }).refine((row) => row.inputTokens + row.outputTokens > 0, {
   path: ["inputTokens"],
   message: "Enter at least one nonzero token average.",
