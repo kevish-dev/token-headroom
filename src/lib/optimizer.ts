@@ -6,6 +6,7 @@ import { workloadsSchema, type Workload } from "./workloads";
 export const routingShare = 0.25;
 export const cacheHitShare = 0.8;
 export const committedDiscount = 0.2;
+const reportAssumptions = { routingShare, cacheHitShare, committedDiscount } as const;
 export const optimizationCapabilities = ["cache", "batch"] as const;
 
 export const leverNames = {
@@ -129,7 +130,7 @@ export function optimizeWorkloads(workloads: readonly Workload[], options: Optim
   const committedSavings = sumAmounts(lines.map((line) => line.committedSavings));
   const committedMonthlySavings = monthlySavings.plus(committedSavings);
   return {
-    ...baseline, pricingCheckedOn, lines, savings, optimizedUsd, monthlySavings,
+    ...baseline, pricingCheckedOn, reportAssumptions, lines, savings, optimizedUsd, monthlySavings,
     annualSavings: monthlySavings.times(12), savingsPercent: percent(monthlySavings, baseline.monthlyUsd),
     committedSavings, strategySavings: { ...savings, committed: committedSavings },
     withCommittedCapacity: {

@@ -1,8 +1,10 @@
 import { z } from "zod";
 import { optimizationCapabilities, optimizeWorkloads } from "@/lib/optimizer";
+import { saveReport } from "@/lib/report-persistence";
 import { workloadsSchema } from "@/lib/workloads";
 
 const maxBytes = 16_384;
+export const runtime = "nodejs";
 const requestSchema = z.strictObject({
   workloads: workloadsSchema,
   options: z.strictObject({
@@ -48,6 +50,13 @@ export async function POST(request: Request) {
   if (!parsed.success) {
     return json({ error: "Invalid optimization input.", issues: parsed.error.issues.map(({ path, message }) => ({ path, message })) }, 422);
   }
-  // Decimal.js serializes amounts and token totals to precision-preserving JSON strings.
-  return json(optimizeWorkloads(parsed.data.workloads, parsed.data.options), 200);
+  try {
+    const report = await saveReport(optimizeWorkloads(parsed.data.workloads, parsed.data.options));
+    return Response.json(report, {
+      status: 201,
+      headers: { "Cache-Control": "no-store", Location: `/report/${report.reportIdentity.id}` },
+    });
+  } catch {
+    return json({ error: "Couldn’t create a saved report right now." }, 503);
+  }
 }
