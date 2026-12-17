@@ -30,13 +30,15 @@ function examples(): WorkloadDraft[] {
 type WorkloadFormProps = {
   onEstimate: (workloads: Workload[]) => void;
   onEdit: () => void;
+  initialRows?: WorkloadDraft[];
+  calculating?: boolean;
 };
 
-export function WorkloadForm({ onEstimate, onEdit }: WorkloadFormProps) {
+export function WorkloadForm({ onEstimate, onEdit, initialRows, calculating }: WorkloadFormProps) {
   const [drafts] = useState(() => createDraftStore());
   const canSave = useStore(drafts, (state) => state.canSave);
   const form = useForm({
-    defaultValues: { workloads: drafts.getInitialState().workloads },
+    defaultValues: { workloads: initialRows ?? drafts.getInitialState().workloads },
     resolver: zodResolver(worksheetSchema),
   });
   const { control, getValues, handleSubmit, reset, formState: { errors } } = form;
@@ -84,7 +86,7 @@ export function WorkloadForm({ onEstimate, onEdit }: WorkloadFormProps) {
         <div className="form-actions">
           <button className="button secondary" type="button" disabled={full}
             onClick={() => append(emptyWorkload(crypto.randomUUID()))}>+ Add workload</button>
-          <button className="button primary" type="submit">Calculate spend</button>
+          <button className="button primary" type="submit" disabled={calculating}>{calculating ? "Calculating…" : "Calculate spend"}</button>
         </div>
       </form>
     </FormProvider>

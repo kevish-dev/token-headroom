@@ -72,3 +72,11 @@ npm test
 ```
 
 See [pricing sources](PRICING_SOURCES.md), [task quality tiers](MODEL_TIERS.md), [the intake prompt and schema](PROMPTS.md), and [automated checks](TESTS.md).
+
+## Results, sharing, and contact forms
+
+The dashboard reads the existing optimization API. It displays the four operational strategies in a signed savings chart and puts the assumed Meterline discount in a separate scenario. Report totals and recommendations come from the API.
+
+Save report keeps the latest snapshot in this browser. Share report creates a compressed snapshot in a URL fragment. Anyone with the full link can read the quoted model names, request volumes and costs, so share it only with the intended audience. Fragments keep the snapshot out of the HTTP request, and the shared view renders the quoted figures directly. The shared view is read-only and is excluded from search indexing.
+
+To receive consultation, follow-up, or price-alert requests, configure `REPORT_INTEREST_WEBHOOK_URL` with a server-side HTTPS endpoint. Set `REPORT_INTEREST_WEBHOOK_TOKEN` if the destination expects bearer authentication. The endpoint receives `{ email, intent }`, where intent is `consultation`, `email`, or `price-alert`. The destination owns contact retention, scheduling, and email delivery. The app shows a delivery error if it cannot hand off the request.

@@ -14,6 +14,8 @@ Run `npm ci` once, then `npm test` for the Vitest suite. The tests mock Groq and
 | `src/lib/cost.test.ts` | Monthly token arithmetic, aggregation across providers, fractional averages, sub-cent amounts and independence of the baseline from cache and batch eligibility. |
 | `src/lib/optimizer.test.ts` | All five strategies, deterministic ordering, quality and capability filters, context limits, cache thresholds, routing request counts, incompatible combinations, required cost increases and reconciliation. |
 | `src/app/api/optimize/route.test.ts` | Decimal serialization, validated numeric payloads, duplicate IDs, invalid JSON, size limits and media type handling. |
+| `src/lib/report-snapshot.test.ts` | Frozen share report round trip, malformed snapshot rejection, excluded personal fields and CTA thresholds. |
+| `src/app/api/report-interest/route.test.ts` | Validated webhook handoff, rejected extra fields, and missing or failed delivery. |
 
 ## Browser checks
 
