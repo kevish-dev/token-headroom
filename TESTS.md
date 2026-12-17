@@ -13,13 +13,13 @@ Run `npm ci` once, then `npm test` for the Vitest suite. The tests mock Groq and
 | `src/app/api/workload/extract/route.test.ts` | Groq endpoint and closed schema, input limits, disabled mode, anonymous and trusted-proxy buckets, rate limiting, truncation, invalid output, upstream errors, timeout and release. |
 | `src/lib/cost.test.ts` | Monthly token arithmetic, aggregation across providers, fractional averages, sub-cent amounts and independence of the baseline from cache and batch eligibility. |
 | `src/lib/optimizer.test.ts` | All five strategies, deterministic ordering, quality and capability filters, context limits, cache thresholds, routing request counts, incompatible combinations, required cost increases and reconciliation. |
-| `src/app/api/optimize/route.test.ts` | Decimal serialization, validated numeric payloads, duplicate IDs, invalid JSON, size limits and media type handling. |
+| `src/app/api/optimize/route.test.ts` | Decimal serialization, report creation and lookup, privacy allowlist, database failure mapping, duplicate IDs, invalid JSON, size limits and media type handling. |
 | `src/lib/report-snapshot.test.ts` | Frozen share report round trip, malformed snapshot rejection, excluded personal fields and CTA thresholds. |
 | `src/app/api/report-interest/route.test.ts` | Validated webhook handoff, rejected extra fields, and missing or failed delivery. |
 
 ## Browser checks
 
-Build the app first. The Playwright runner starts a temporary production server on `127.0.0.1:3198` with Groq disabled and closes it afterward.
+Build the app first. The Playwright runner starts a temporary production server on `127.0.0.1:3198` with Groq disabled and closes it afterward. Browser tests use the real cost engine with a synthetic saved report ID. Database persistence is covered separately.
 
 ```sh
 npm run build
@@ -38,3 +38,7 @@ If Chrome is already installed, skip the browser download and run `PLAYWRIGHT_CH
 5. Use the real disabled extraction route and finish manually, including an invalid percentage, successful calculation and deleting the last row.
 
 GitHub Actions runs `npm run lint`, `npm run typecheck`, `npm test` and `npm run build`. The browser checks run separately. Successful AI browser responses are fixtures, so live extraction quality and latency require a separate check with a Groq key.
+
+## PostgreSQL integration
+
+Point `DATABASE_URL` and `DIRECT_URL` at a disposable database named `report_test` on `127.0.0.1`, then apply the Prisma migrations there. Export the same local URL as `REPORT_TEST_DATABASE_URL` and run `npm test`. The opt-in test creates a report through the API, reads it back, attempts an update that PostgreSQL rejects, checks the PNG signature, and removes the test row.

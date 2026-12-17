@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { reportSchema, savedReportKey, type DashboardReport } from "@/lib/report-snapshot";
+import { dashboardReportSchema, savedReportKey, type DashboardReport } from "@/lib/report-snapshot";
 import { emptyWorkload, type Workload, type WorkloadDraft } from "@/lib/workloads";
 import { ResultsDashboard } from "./results/dashboard";
 import { WorkloadForm } from "./workload-form";
@@ -9,7 +9,7 @@ import { WorkloadForm } from "./workload-form";
 const subscribe = () => () => {};
 type State = { kind: "empty" | "loading" } | { kind: "error"; message: string } | { kind: "ready"; report: DashboardReport };
 
-function toDraft(workload: Workload): WorkloadDraft {
+function toDraft(workload: DashboardReport["lines"][number]["workload"]): WorkloadDraft {
   return {
     ...emptyWorkload(workload.id), ...workload,
     monthlyRequests: String(workload.monthlyRequests),
@@ -52,7 +52,7 @@ export function WorkloadWorksheet() {
         body: JSON.stringify({ workloads }),
       });
       if (!response.ok) throw new Error("Optimizer request failed.");
-      const report = reportSchema.parse(await response.json());
+      const report = dashboardReportSchema.parse(await response.json());
       if (pending.current === controller) setState({ kind: "ready", report });
     } catch {
       if (pending.current === controller) setState({ kind: "error", message: "Couldn’t calculate this report. Your workloads are still here. Try Calculate spend again." });
@@ -71,7 +71,7 @@ export function WorkloadWorksheet() {
         return;
       }
       setSavedSource(true);
-      setState({ kind: "ready", report: reportSchema.parse(JSON.parse(value)) });
+      setState({ kind: "ready", report: dashboardReportSchema.parse(JSON.parse(value)) });
     } catch {
       setState({ kind: "error", message: "This browser couldn’t read the saved report." });
     }

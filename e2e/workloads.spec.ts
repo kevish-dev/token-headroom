@@ -1,4 +1,18 @@
 import { expect, test, type Page } from "@playwright/test";
+import { optimizeWorkloads } from "../src/lib/optimizer";
+import { workloadsSchema } from "../src/lib/workloads";
+
+test.beforeEach(async ({ page }) => {
+  // Browser rendering uses a real quote with a synthetic saved ID. Database
+  // persistence is exercised separately against a disposable PostgreSQL instance.
+  await page.route("**/api/optimize", async (route) => {
+    const workloads = workloadsSchema.parse(route.request().postDataJSON().workloads);
+    await route.fulfill({ status: 201, body: JSON.stringify({
+      ...optimizeWorkloads(workloads),
+      reportIdentity: { id: crypto.randomUUID(), registryVersion: "sha256:" + "0".repeat(64), createdAt: new Date().toISOString() },
+    }), contentType: "application/json" });
+  });
+});
 
 const workload = (page: Page, number: number) =>
   page.getByRole("group", { name: `Workload ${number}`, exact: true });

@@ -88,6 +88,7 @@ export function WorkloadForm({ onEstimate, onEdit, initialRows, calculating }: W
             onClick={() => append(emptyWorkload(crypto.randomUUID()))}>+ Add workload</button>
           <button className="button primary" type="submit" disabled={calculating}>{calculating ? "Calculating…" : "Calculate spend"}</button>
         </div>
+        <p className="draft-note mt-2">Calculating saves a snapshot of the workload figures. Anyone with its report link can view them.</p>
       </form>
     </FormProvider>
   );

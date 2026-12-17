@@ -10,6 +10,7 @@ import { money, percentage, pricingDate } from "./format";
 
 export function ResultsDashboard({ report, onEdit }: { report: DashboardReport; onEdit?: () => void }) {
   const budgetChange = Number(report.monthlySavings);
+  const assumptions = report.reportAssumptions ?? { routingShare, cacheHitShare, committedDiscount };
   return (
     <div className="results-dashboard grid gap-6">
       <div className="result-summary">
@@ -32,7 +33,7 @@ export function ResultsDashboard({ report, onEdit }: { report: DashboardReport; 
         <div className="grid content-start gap-4">
           <section className="result-card" aria-labelledby="commitment-heading">
             <h3 id="commitment-heading">Meterline committed capacity</h3>
-            <p>Scenario with an assumed {committedDiscount * 100}% discount on eligible optimized spend.</p>
+            <p>Scenario with an assumed {assumptions.committedDiscount * 100}% discount on eligible optimized spend.</p>
             <dl className="result-ledger mt-4">
               <div><dt>Extra monthly savings</dt><dd>{money(report.committedSavings)}</dd></div>
               <div><dt>Monthly cost with commitment</dt><dd>{money(report.withCommittedCapacity.optimizedUsd)}</dd></div>
@@ -48,9 +49,9 @@ export function ResultsDashboard({ report, onEdit }: { report: DashboardReport; 
         <ul>
           <li>Baseline prices are for uncached standard text tokens. Long-context bands apply where listed. Direct DeepSeek estimates use peak rates and exclude unverified cache hits.</li>
           <li>The engine compares keep, switch, and route plans that meet the requested task tier and token limits. Benchmarks are proxies. Test recommendations on representative requests before migrating.</li>
-          <li>Routing assumes up to {routingShare * 100}% of traffic can move to another eligible model at the same token averages. Routing infrastructure and migration costs are excluded.</li>
-          <li>Cache estimates assume {cacheHitShare * 100}% hits on eligible prefixes and the default write rate. Batch savings apply to requests that can wait. Cache and batch combine only where the registry supports both rates.</li>
-          <li>Annual figures assume unchanged rates and usage. Estimates exclude taxes, tool charges, and negotiated terms. Share links contain workload metrics and represent an unsigned snapshot.</li>
+          <li>Routing assumes up to {assumptions.routingShare * 100}% of traffic can move to another eligible model at the same token averages. Routing infrastructure and migration costs are excluded.</li>
+          <li>Cache estimates assume {assumptions.cacheHitShare * 100}% hits on eligible prefixes and the default write rate. Batch savings apply to requests that can wait. Cache and batch combine only where the registry supports both rates.</li>
+          <li>Annual figures assume unchanged rates and usage. Estimates exclude taxes, tool charges, and negotiated terms. Report links allow anyone who has the link to see workload metrics.</li>
         </ul>
       </details>
     </div>

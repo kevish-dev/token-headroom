@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { encodeReport, savedReportKey, type DashboardReport } from "@/lib/report-snapshot";
+import { reportPath, socialLinks } from "@/lib/report-links";
 
 export function ReportActions({ report, onEdit }: { report: DashboardReport; onEdit?: () => void }) {
   const [message, setMessage] = useState("");
@@ -21,8 +22,9 @@ export function ReportActions({ report, onEdit }: { report: DashboardReport; onE
     setSharing(true);
     setMessage("");
     try {
-      const url = new URL("/report", window.location.origin);
-      url.hash = await encodeReport(report);
+      const identity = report.reportIdentity;
+      const url = new URL(identity ? reportPath(identity) : "/report", window.location.origin);
+      if (!identity) url.hash = await encodeReport(report);
       setLink(url.href);
       setMessage("Share link ready. Anyone with the link can see this report.");
     } catch {
@@ -31,6 +33,8 @@ export function ReportActions({ report, onEdit }: { report: DashboardReport; onE
       setSharing(false);
     }
   }
+
+  const social = link && report.reportIdentity ? socialLinks(link) : null;
 
   return (
     <div>
@@ -54,6 +58,10 @@ export function ReportActions({ report, onEdit }: { report: DashboardReport; onE
               }
             }}>Copy link</button>
           </div>
+          {social && <div className="mt-2 flex flex-wrap gap-2">
+            <a className="button secondary" href={social.linkedIn} target="_blank" rel="noopener noreferrer">Share on LinkedIn</a>
+            <a className="button secondary" href={social.x} target="_blank" rel="noopener noreferrer">Share on X</a>
+          </div>}
         </div>
       )}
     </div>

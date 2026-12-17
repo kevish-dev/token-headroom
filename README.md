@@ -4,7 +4,7 @@ TokenHeadroom is an LLM API cost optimizer for engineers and founders. It estima
 
 ## Start locally
 
-Use Node.js 22.12 or newer. For the manual worksheet and cost report, run the following commands. Drafts stay in this browser using Zustand and localStorage. The form and extraction endpoint work independently of Supabase.
+Use Node.js 22.12 or newer. Drafts stay in this browser using Zustand and localStorage. Set up the database below before generating reports.
 
 ```sh
 npm ci
@@ -15,7 +15,7 @@ Open [the worksheet](http://localhost:3000). **Load example** fills two workload
 
 ### Database setup
 
-To enable the database health check, use a hosted Supabase project. Create `.env.local` from `.env.example` if needed, then fill in `DATABASE_URL` from the Supabase dashboard’s **Connect** dialog. Keep TLS enabled and percent-encode special characters in the database password. The session pooler on port `5432` works for both app queries and migrations. If the app uses the transaction pooler on port `6543`, include `pgbouncer=true` on `DATABASE_URL` and set `DIRECT_URL` to the session pooler or direct connection for migrations. [Supabase connection guide](https://supabase.com/docs/guides/database/prisma)
+For saved reports and database health checks, configure a hosted Supabase project. Create `.env.local` from `.env.example` if needed, then fill in `DATABASE_URL` from the Supabase dashboard’s **Connect** dialog. Keep TLS enabled and percent-encode special characters in the database password. The session pooler on port `5432` works for both app queries and migrations. If the app uses the transaction pooler on port `6543`, include `pgbouncer=true` on `DATABASE_URL` and set `DIRECT_URL` to the session pooler or direct connection for migrations. [Supabase connection guide](https://supabase.com/docs/guides/database/prisma)
 
 After configuring the connection, run `npm run db:status` and apply pending app migrations with `npm run db:deploy` on the intended project.
 
@@ -77,6 +77,12 @@ See [pricing sources](PRICING_SOURCES.md), [task quality tiers](MODEL_TIERS.md),
 
 The dashboard reads the existing optimization API. It displays the four operational strategies in a signed savings chart and puts the assumed Meterline discount in a separate scenario. Report totals and recommendations come from the API.
 
-Save report keeps the latest snapshot in this browser. Share report creates a compressed snapshot in a URL fragment. Anyone with the full link can read the quoted model names, request volumes and costs, so share it only with the intended audience. Fragments keep the snapshot out of the HTTP request, and the shared view renders the quoted figures directly. The shared view is read-only and is excluded from search indexing.
+Calculating a quote creates a snapshot in PostgreSQL. `POST /api/optimize` returns HTTP 201 with the existing cost fields, `reportIdentity` containing `id`, `registryVersion`, and `createdAt`, and a `Location` header for the public report. Report storage errors return HTTP 503. `GET /api/reports/:id` returns the original payload with decimal strings. Invalid IDs return 400, missing reports return 404, and unavailable storage returns 503.
+
+The snapshot stores the validated workload fields, complete quote, assumptions, and registry fingerprint. A database trigger rejects updates. The table stays in the private app schema with row-level security enabled. Public reads go through the server by UUID. Pre-existing rows without a version are preserved and skipped by the public reader.
+
+**Save report** keeps a copy on this device. **Share report** uses the UUID link for copy, LinkedIn, and X. Existing fragment links still open in the legacy reader. Anyone with a UUID link can see the quoted model names, workload metrics, and costs. Email, company details, and the original AI description are excluded. Public pages reuse the dashboard and request no search indexing.
+
+Set `APP_ORIGIN` to the public HTTPS origin for canonical URLs and social metadata. The Open Graph and X card image is generated from the saved totals by `/report/[id]/preview`. Local development defaults to `http://localhost:3000`.
 
 To receive consultation, follow-up, or price-alert requests, configure `REPORT_INTEREST_WEBHOOK_URL` with a server-side HTTPS endpoint. Set `REPORT_INTEREST_WEBHOOK_TOKEN` if the destination expects bearer authentication. The endpoint receives `{ email, intent }`, where intent is `consultation`, `email`, or `price-alert`. The destination owns contact retention, scheduling, and email delivery. The app shows a delivery error if it cannot hand off the request.
