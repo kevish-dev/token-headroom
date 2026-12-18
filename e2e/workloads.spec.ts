@@ -160,3 +160,32 @@ test("manual entry works against the real disabled route, including deleting the
   await expect(page.getByRole("button", { name: /Load example/ })).toBeVisible();
   await expect(report(page)).not.toContainText("Current monthly spend");
 });
+
+test("a report can be shared and the lead form can retry email without losing contact details", async ({ page }) => {
+  let attempts = 0;
+  await page.route("**/api/report-interest", async (route) => {
+    const input = route.request().postDataJSON();
+    expect(input).toMatchObject({ email: "reviewer@example.test", company: "Example Studio" });
+    expect(input.reportId).toMatch(/^[a-f0-9-]{36}$/);
+    attempts++;
+    await route.fulfill({
+      status: attempts === 1 ? 202 : 200,
+      json: { ok: true, delivery: attempts === 1 ? "pending" : "sent" },
+    });
+  });
+  await page.goto("/");
+  await page.getByRole("button", { name: /Load example/ }).click();
+  await calculate(page);
+  await page.getByRole("button", { name: "Share report" }).click();
+  await expect(page.getByRole("textbox", { name: "Share link" })).toHaveValue(/\/report\/[a-f0-9-]{36}$/);
+  await expect(page.getByRole("link", { name: /Share on LinkedIn/ })).toHaveAttribute("href", /linkedin\.com/);
+  const form = page.getByRole("region", { name: "Get a follow-up" });
+  await form.getByLabel("Email address").fill("reviewer@example.test");
+  await form.getByText("Add company details (optional)", { exact: true }).click();
+  await form.getByLabel("Company").fill("Example Studio");
+  await form.getByRole("button", { name: "Request follow-up" }).click();
+  await expect(form.getByRole("status")).toContainText("Request saved");
+  await form.getByRole("button", { name: "Retry report email" }).click();
+  await expect(form.getByRole("status")).toContainText("Your report link was sent by email");
+  expect(attempts).toBe(2);
+});

@@ -12,4 +12,21 @@ model Report {
   snapshot        Json
   registryVersion String
   createdAt       DateTime @default(now()) @db.Timestamptz(3)
+  leads           Lead[]
+}
+
+model Lead {
+  id            String    @id @default(uuid()) @db.Uuid
+  reportId      String    @db.Uuid
+  report        Report    @relation(fields: [reportId], references: [id], onDelete: Cascade)
+  email         String
+  intent        String
+  company       String?
+  role          String?
+  spendBand     String?
+  createdAt     DateTime  @default(now()) @db.Timestamptz(3)
+  mailClaimedAt DateTime? @db.Timestamptz(3)
+  emailedAt     DateTime? @db.Timestamptz(3)
+
+  @@unique([reportId, email])
 }

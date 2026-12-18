@@ -40,7 +40,7 @@ export function ResultsDashboard({ report, onEdit }: { report: DashboardReport; 
               <div><dt>Total monthly savings with commitment</dt><dd>{money(report.withCommittedCapacity.monthlySavings)}</dd></div>
             </dl>
           </section>
-          <ReportCta monthlySavings={report.monthlySavings} />
+          <ReportCta monthlySavings={report.monthlySavings} reportId={report.reportIdentity?.id} />
         </div>
       </div>
       <WorkloadResults lines={report.lines} />
