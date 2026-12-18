@@ -18,3 +18,17 @@
 **Workload input update:** Replaced the local inference path with Groq GPT-OSS 20B and added strict JSON validation, spending limits and per-row review. Added a separate provider selector and 21st model, DeepSeek V3.2 via DeepInfra. Converted the form to React Hook Form and Zustand. A browser test caught a blank model selector when inserting a duplicate above a different provider. Keeping each draft’s identity separate from React Hook Form’s key fixed it. Verified 64 Vitest cases and five browser flows with simulated Groq output and the real disabled endpoint. Live Groq accuracy and latency remain unverified.
 
 **Registry update** — Reviewed provider documentation and public evaluations. Split the registry by provider, preserved draft identifiers and added host API IDs. Corrected Mistral context limits and added explicit batch and cache interactions. The source guides now record rate conditions, task-specific cutoffs and the limits of benchmark proxies. Added integrity, pricing and documentation checks. These edits have not been built or tested yet.
+
+## Day 3 — 2026-12-17
+**Hours worked:** Pending applicant confirmation.
+**Shipped today:** Built the Decimal.js optimizer API and dashboard, then added immutable database-backed reports, UUID sharing, and PNG social previews.
+**Learned:** Cache credits have to be calculated on the discounted batch price when the provider allows both. A savings figure and a share link should reference the same frozen report.
+**Stuck on:** The hosted migration needs current database credentials. The original report and sharing migrations were checked against disposable PostgreSQL.
+**Tomorrow:** Finish contact storage, email delivery, and submission documentation before production deployment.
+
+## Day 4 — 2026-12-18
+**Hours worked:** Pending applicant confirmation.
+**Shipped today:** Added private lead storage, optional qualification fields, SMTP report emails, and per-IP throttling. Drafted architecture, GTM, unit economics, retrospective, landing copy, metrics, and interview documentation.
+**Learned:** Lead capture can succeed when SMTP fails. Persisting the request first and claiming each delivery attempt separately makes a retry possible.
+**Stuck on:** Live deployment, interview evidence and confirmation of time spent remain pending.
+**Tomorrow:** Complete the next dated checkpoint and verify database migrations, live intake, mail and mobile performance on the public host.

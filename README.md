@@ -85,4 +85,18 @@ The snapshot stores the validated workload fields, complete quote, assumptions, 
 
 Set `APP_ORIGIN` to the public HTTPS origin for canonical URLs and social metadata. The Open Graph and X card image is generated from the saved totals by `/report/[id]/preview`. Local development defaults to `http://localhost:3000`.
 
-To receive consultation, follow-up, or price-alert requests, configure `REPORT_INTEREST_WEBHOOK_URL` with a server-side HTTPS endpoint. Set `REPORT_INTEREST_WEBHOOK_TOKEN` if the destination expects bearer authentication. The endpoint receives `{ email, intent }`, where intent is `consultation`, `email`, or `price-alert`. The destination owns contact retention, scheduling, and email delivery. The app shows a delivery error if it cannot hand off the request.
+Contact requests are stored in the private `Lead` table. The server derives their intent from the saved quote and stores the optional company, role and monthly spend band separately from the public report. Set `SMTP_HOST`, `SMTP_PORT`, and `SMTP_FROM` for transactional report delivery. Also set `SMTP_USER` and `SMTP_PASSWORD` if your relay requires authentication. Production uses TLS on port 465 or requires STARTTLS on other ports. A transient SMTP failure leaves the lead stored and offers a retry. The price-alert form records interest for follow-up.
+
+The lead route accepts at most 2 KiB of JSON, five requests per trusted IP per ten-minute window and 30 in total. Configure the same trusted reverse proxy as intake. Direct connections share one bucket. A report and email pair is stored once and a completed email send is reused. The limit is held in process memory and resets on restart.
+
+## Decisions
+
+1. **Deterministic pricing.** Decimal.js and the bundled registry make results reproducible. Updating rates requires a deliberate registry change.
+2. **Optional AI.** Groq only structures descriptions. Review adds one step and keeps missing usage details explicit.
+3. **One VPS process.** Next.js, Prisma, and a reverse proxy keep the deployment small. A multi-instance deployment would require shared quotas.
+4. **Immutable snapshots.** Public UUID links preserve old estimates and simplify sharing. Recipients with the link can read the quoted figures.
+5. **Private contact storage.** A separate table and SMTP let users receive the quote without exposing personal data in the report. Delivery depends on the configured relay.
+
+## Demo
+
+The public URL, mobile Lighthouse scores, and live demo link will be added after deployment.
