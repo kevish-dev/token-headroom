@@ -1,5 +1,5 @@
 import { findModel } from "@/lib/catalog";
-import { tierNames } from "@/lib/model-tiers";
+import { tierNames } from "@/lib/registry/schema";
 import { leverNames } from "@/lib/optimizer";
 import type { DashboardReport } from "@/lib/report-snapshot";
 import { qualityRequirements, tasks } from "@/lib/workloads";
