@@ -129,3 +129,13 @@ describe("POST /api/workload/extract", () => {
     expect(release).toHaveBeenCalledOnce();
   });
 });
+
+it("uses Vercel's client IP and keeps manual entry available if shared quota storage fails", async () => {
+  vi.stubEnv("VERCEL", "1");
+  vi.mocked(reserveIntake).mockRejectedValueOnce(new Error("database unavailable"));
+  const response = await POST(request(undefined, { "X-Vercel-Forwarded-For": "2001:db8::1" }));
+  expect(response.status).toBe(503);
+  expect(await response.text()).toContain("manually");
+  expect(reserveIntake).toHaveBeenCalledWith("2001:db8::1", expect.any(Number));
+  expect(upstream).not.toHaveBeenCalled();
+});

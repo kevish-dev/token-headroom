@@ -8,7 +8,7 @@ vi.mock("@/lib/lead-limits", () => ({ allowLead: vi.fn() }));
 
 beforeEach(() => {
   vi.resetAllMocks();
-  vi.mocked(allowLead).mockReturnValue(true);
+  vi.mocked(allowLead).mockResolvedValue(true);
 });
 
 const payload = {
@@ -44,9 +44,15 @@ it("handles unavailable storage, a missing report and throttling", async () => {
   const unavailable = await POST(request(payload));
   expect(unavailable.status).toBe(503);
   expect(await unavailable.text()).not.toContain("private details");
-  vi.mocked(allowLead).mockReturnValue(false);
+  vi.mocked(allowLead).mockResolvedValue(false);
   const limited = await POST(request(payload));
   expect(limited.status).toBe(429);
   expect(limited.headers.get("Retry-After")).toBe("600");
   expect(saveLead).toHaveBeenCalledTimes(2);
+});
+
+it("fails closed if the shared limiter is unavailable", async () => {
+  vi.mocked(allowLead).mockRejectedValueOnce(new Error("database unavailable"));
+  expect((await POST(request(payload))).status).toBe(503);
+  expect(saveLead).not.toHaveBeenCalled();
 });

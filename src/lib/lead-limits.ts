@@ -1,4 +1,5 @@
-import { isIP } from "node:net";
+import { requestClient } from "./request-client";
+import { allowSharedLead } from "./shared-limits";
 
 const windowMs = 10 * 60_000;
 
@@ -14,8 +15,7 @@ export function createLeadLimiter() {
       total = 0;
       clients.clear();
     }
-    const ip = request.headers.get("x-real-ip")?.trim();
-    const key = process.env.INTAKE_TRUST_PROXY === "true" && ip && isIP(ip) ? ip : "local";
+    const key = requestClient(request);
     const count = clients.get(key) ?? 0;
     if (count >= 5 || total >= 30) return false;
     clients.set(key, count + 1);
@@ -24,4 +24,8 @@ export function createLeadLimiter() {
   };
 }
 
-export const allowLead = createLeadLimiter();
+const allowLocalLead = createLeadLimiter();
+
+export async function allowLead(request: Request) {
+  return process.env.VERCEL === "1" ? allowSharedLead(requestClient(request)) : allowLocalLead(request);
+}

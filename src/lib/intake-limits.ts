@@ -2,6 +2,7 @@ import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { z } from "zod";
 import { findModel } from "./catalog";
+import { reserveSharedIntake } from "./shared-limits";
 
 export const intakeModelId = "groq-gpt-oss-20b";
 export const maxCompletionTokens = 2_048;
@@ -19,17 +20,21 @@ function dailyBudgetMicroUsd() {
   return Math.floor(usd * 1_000_000);
 }
 
-async function charge(directory: string, day: number, promptBytes: number) {
+function reservationAmount(promptBytes: number) {
   const rates = findModel(intakeModelId)?.rates;
-  if (!rates || !Number.isSafeInteger(promptBytes) || promptBytes <= 0) return false;
+  if (!rates || !Number.isSafeInteger(promptBytes) || promptBytes <= 0) return null;
 
   // One token per UTF-8 byte of the serialized payload, plus chat template
   // overhead. Reserve all completion tokens, even on errors or timeouts.
-  const amount = Math.ceil(
+  return Math.ceil(
     (promptBytes + 1_024) * rates.inputUsdPerMillion + maxCompletionTokens * rates.outputUsdPerMillion,
   );
+}
+
+async function charge(directory: string, day: number, promptBytes: number) {
+  const amount = reservationAmount(promptBytes);
   const budget = dailyBudgetMicroUsd();
-  if (amount > budget) return false;
+  if (amount === null || amount > budget) return false;
 
   const path = join(directory, "intake-budget.json");
   let ledger = { day, requests: 0, reservedMicroUsd: 0 };
@@ -86,4 +91,14 @@ export function createIntakeLimiter(directory: string) {
 const runtime = globalThis as typeof globalThis & {
   reserveGroqIntake?: ReturnType<typeof createIntakeLimiter>;
 };
-export const reserveIntake = runtime.reserveGroqIntake ??= createIntakeLimiter(".data");
+type ReleaseIntake = () => void | Promise<void>;
+
+export async function reserveIntake(client: string, promptBytes: number): Promise<ReleaseIntake | null> {
+  if (process.env.VERCEL !== "1") {
+    const reserveLocal = runtime.reserveGroqIntake ??= createIntakeLimiter(".data");
+    return reserveLocal(client, promptBytes);
+  }
+  const amount = reservationAmount(promptBytes);
+  const budget = dailyBudgetMicroUsd();
+  return amount === null || amount > budget ? null : reserveSharedIntake(client, amount, budget);
+}

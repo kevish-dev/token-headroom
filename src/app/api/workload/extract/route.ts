@@ -1,10 +1,11 @@
-import { isIP } from "node:net";
 import { z } from "zod";
 import { intakeInputLimit, intakeResultSchema } from "@/lib/intake";
 import { groqRequestBody } from "@/lib/intake-prompt";
 import { reserveIntake } from "@/lib/intake-limits";
+import { requestClient } from "@/lib/request-client";
 
 export const runtime = "nodejs";
+export const maxDuration = 40;
 
 const maxBodyBytes = 8_192;
 const intakeRequest = z.strictObject({
@@ -55,11 +56,6 @@ async function readIntakeRequest(request: Request) {
   }
 }
 
-function clientFor(request: Request) {
-  const forwarded = request.headers.get("x-real-ip")?.trim();
-  return process.env.INTAKE_TRUST_PROXY === "true" && forwarded && isIP(forwarded) ? forwarded : "local";
-}
-
 export async function POST(request: Request) {
   const contentType = request.headers.get("content-type")?.split(";")[0].trim().toLowerCase();
   if (contentType !== "application/json") return fail("Send a JSON workload description.", 415);
@@ -75,7 +71,12 @@ export async function POST(request: Request) {
   }
 
   const body = groqRequestBody(input.description);
-  const release = await reserveIntake(clientFor(request), Buffer.byteLength(body));
+  let release: Awaited<ReturnType<typeof reserveIntake>>;
+  try {
+    release = await reserveIntake(requestClient(request), Buffer.byteLength(body));
+  } catch {
+    return fail("AI extraction is temporarily unavailable. Enter your workload manually below.", 503);
+  }
   if (!release) return fail("AI extraction is busy or at its limit. Enter your workload manually below or try later.", 429);
 
   const timeout = AbortSignal.timeout(20_000);
@@ -100,6 +101,10 @@ export async function POST(request: Request) {
     if (timeout.aborted) return fail("Extraction took too long. Enter your workload manually below.", 504);
     return fail("Extraction failed. Enter your workload manually below.", 502);
   } finally {
-    release();
+    try {
+      await release();
+    } catch {
+      // The shared lease expires even if the connection is lost here.
+    }
   }
 }

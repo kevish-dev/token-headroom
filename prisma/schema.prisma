@@ -30,3 +30,8 @@ model Lead {
 
   @@unique([reportId, email])
 }
+
+model RequestQuota {
+  scope String @id
+  state Json
+}

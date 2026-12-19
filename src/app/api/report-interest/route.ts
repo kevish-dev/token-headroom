@@ -3,6 +3,7 @@ import { allowLead } from "@/lib/lead-limits";
 import { saveLead } from "@/lib/save-lead";
 
 export const runtime = "nodejs";
+export const maxDuration = 40;
 const maxBytes = 2048;
 
 function response(status: number, result?: "sent" | "pending") {
@@ -48,8 +49,8 @@ export async function POST(request: Request) {
 
   const parsed = leadInput.safeParse(body);
   if (!parsed.success) return response(422);
-  if (!allowLead(request)) return response(429);
   try {
+    if (!(await allowLead(request))) return response(429);
     const result = await saveLead(parsed.data);
     if (result === "missing") return response(404);
     return response(result === "sent" ? 200 : 202, result);
