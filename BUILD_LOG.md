@@ -32,3 +32,10 @@
 **Learned:** Lead capture can succeed when SMTP fails. Persisting the request first and claiming each delivery attempt separately makes a retry possible.
 **Stuck on:** Live deployment, interview evidence and confirmation of time spent remain pending.
 **Tomorrow:** Complete the next dated checkpoint and verify database migrations, live intake, mail and mobile performance on the public host.
+
+## Day 5 — 2026-12-19
+**Hours worked:** Pending applicant confirmation.
+**Shipped today:** Prepared the Next.js app for Vercel. Moved rate limits and Groq spend reservations into a private PostgreSQL table for serverless functions. Bundled the Supabase CA, added the Vercel production origin fallback, and documented the required settings.
+**Learned:** A local budget file cannot enforce a shared cap across function instances. PostgreSQL row locks and an expiring lease let each instance reserve budget safely before it contacts Groq.
+**Stuck on:** The local sandbox blocks a port Turbopack uses. The webpack production build passed, all 118 tests passed with disposable PostgreSQL and SMTP capture, and local HTTP checks covered health, report generation, sharing, preview images, and lead storage. The hosted migration, production URL, and live Groq and SMTP checks are pending.
+**Tomorrow:** Apply the hosted migration, deploy the GitHub branch to Vercel, and collect production evidence for the submission.

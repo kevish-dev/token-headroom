@@ -5,7 +5,8 @@ export function reportPath(identity: ReportIdentity) {
 }
 
 export function publicOrigin() {
-  const origin = new URL(process.env.APP_ORIGIN || "http://localhost:3000");
+  const domain = process.env.VERCEL_PROJECT_PRODUCTION_URL?.trim();
+  const origin = new URL(process.env.APP_ORIGIN || (domain ? `https://${domain}` : "http://localhost:3000"));
   if (!["http:", "https:"].includes(origin.protocol) || origin.username || origin.password ||
       origin.pathname !== "/" || origin.search || origin.hash) {
     throw new Error("APP_ORIGIN must be an HTTP(S) origin.");

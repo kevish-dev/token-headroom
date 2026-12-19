@@ -1,6 +1,6 @@
 # Automated checks
 
-Run `npm ci` once, then `npm test` for the Vitest suite. The tests mock Groq and use temporary directories for budget files. They need no API keys, database, or external services.
+Run `npm ci` once, then `npm test` for the Vitest suite. The tests mock Groq and use temporary directories for budget files. The default suite needs no API keys, database, or external services. PostgreSQL integration checks are opt-in.
 
 | File | What the tests check |
 | --- | --- |
@@ -43,4 +43,4 @@ GitHub Actions runs `npm run lint`, `npm run typecheck`, `npm test` and `npm run
 
 ## PostgreSQL integration
 
-Point `DATABASE_URL` and `DIRECT_URL` at a disposable database named `report_test` on `127.0.0.1`, then apply the Prisma migrations there. Export the same local URL as `REPORT_TEST_DATABASE_URL` and run `npm test`. The opt-in test checks report creation, repeat lookup, the update trigger, and the PNG preview. It also checks durable lead capture, retry, duplicate email suppression, and the report URL sent to an isolated SMTP capture server. Contact fields are checked for absence from the public response.
+Point `DATABASE_URL` and `DIRECT_URL` at a disposable database named `report_test` on `127.0.0.1`, then apply the Prisma migrations there. Export the same local URL as `REPORT_TEST_DATABASE_URL` and run `npm test`. The opt-in test checks report creation, repeat lookup, the update trigger, and the PNG preview. It also checks durable lead capture, retry, duplicate email suppression, and the report URL sent to an isolated SMTP capture server. Contact fields are checked for absence from the public response. The suite also verifies Vercel's shared Groq spend reservation under concurrent requests, UTC rollover, stale lease recovery, and shared per-client and aggregate lead limits.

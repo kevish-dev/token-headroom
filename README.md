@@ -4,7 +4,7 @@ TokenHeadroom is an LLM API cost optimizer for engineers and founders. It estima
 
 ## Start locally
 
-Use Node.js 22.12 or newer. Drafts stay in this browser using Zustand and localStorage. Set up the database below before generating reports.
+Use Node.js 22.12+ on the 22.x release line or Node.js 24.x. Drafts stay in this browser using Zustand and localStorage. Set up the database below before generating reports.
 
 ```sh
 npm ci
@@ -19,7 +19,7 @@ For saved reports and database health checks, configure a hosted Supabase projec
 
 After configuring the connection, run `npm run db:status` and apply pending app migrations with `npm run db:deploy` on the intended project.
 
-Prisma stores app tables in the `token_headroom` schema, outside Supabase’s default Data API. Keep the database connection strings server-side. For Supabase connections, the app and Prisma migrations verify TLS using the [Supabase production CA](https://github.com/supabase/cli/blob/develop/apps/cli/src/command-internal/supabase-ca-templates/prod-ca-2021.ts) in `certs/`. To use a CA supplied by your Supabase project, add its absolute path as `sslrootcert` in the relevant connection URL. The [health endpoint](http://localhost:3000/api/health) checks that Prisma can query the migrated `Report` table.
+Prisma stores app tables in the `token_headroom` schema, outside Supabase’s default Data API. Keep the database connection strings server-side. For Supabase connections, the app and Prisma migrations verify TLS using the [Supabase production CA](https://github.com/supabase/cli/blob/develop/apps/cli/src/command-internal/supabase-ca-templates/prod-ca-2021.ts) in `certs/`. To use a CA supplied by your Supabase project, add its absolute path as `sslrootcert` in the relevant connection URL. The [health endpoint](http://localhost:3000/api/health) checks that Prisma can query `Report` and also verifies `Lead` and `RequestQuota` on Vercel.
 
 On macOS, both migration commands use a temporary Unix socket for Prisma and verify the upstream Supabase connection with Node’s TLS client.
 
@@ -42,6 +42,7 @@ Use `findModel` for stable draft keys, `findByApiId` for a host and its native i
 - Accept one JSON field, `description`, up to 1,800 characters and 8 KiB of request data. The server allows five seconds to read the body, 20 seconds for Groq and one upstream attempt.
 - Admit one extraction at a time, five per client per fixed ten-minute window and at most 120 per UTC day. By default all traffic uses one local bucket. On a VPS enable `INTAKE_TRUST_PROXY=true` only when the reverse proxy overwrites `X-Real-IP` with the caller’s IP and direct public access to Next.js is blocked.
 - `INTAKE_DAILY_BUDGET_USD` defaults to **$0.25**. Zero, invalid values and settings above $5 disable calls. Before each attempt the server reserves the full 2,048 output tokens and a conservative input allowance of one token per serialized UTF-8 byte plus 1,024 tokens of overhead, at [uncached Groq rates](https://console.groq.com/docs/model/openai/gpt-oss-20b). Failed calls and timeouts retain their reservation. This limits this app’s requests at catalog prices. It does not track other users of the key.
+- On Vercel, PostgreSQL stores shared reservations and enforces one in-flight request across functions. The server uses Vercel’s client IP header. If PostgreSQL is unavailable, the form falls back to manual entry.
 - The local file `.data/intake-budget.json` stores UTC day, attempt count and reserved microdollars. If the file is corrupt or a write fails, extraction stops. Short client windows reset on process restart. Daily totals persist as long as this directory is retained.
 - Unavailable service, invalid output, timeout or an exhausted limit leaves existing workloads intact and the manual form usable.
 
@@ -58,9 +59,25 @@ The worksheet and `POST /api/optimize` share the same deterministic engine. The 
 
 The API returns baseline `monthlyUsd`, `optimizedUsd`, monthly and annual savings, `savingsPercent`, per-workload plans and alternatives, and strategy amounts. `savings` covers the four operational strategies. `strategySavings` adds the hypothetical commitment, and `withCommittedCapacity` gives the corresponding totals. Decimal.js values serialize as decimal strings, which can use scientific notation. Invalid workload data returns HTTP 422, malformed JSON returns 400, unsupported media types return 415, and requests above 16 KiB return 413.
 
-### Run on the VPS
+## Deploy to Vercel
 
-With production variables configured, apply migrations with `npm run db:deploy`, build with `npm run build`, and run `npm start -- --hostname 127.0.0.1` behind the HTTPS reverse proxy. Use a single Next.js process with a persistent writable `.data` directory across deployments. Multiple replicas would need a shared atomic limiter.
+For a personal, noncommercial submission, use a [Vercel Hobby project](https://vercel.com/docs/plans/hobby) with the existing Supabase database. Vercel provides the HTTPS `.vercel.app` URL. The repository sets the function region to Mumbai (`bom1`) to match the current database. [Vercel region configuration](https://vercel.com/docs/functions/configuring-functions/region)
+
+1. On the machine running migrations, set `DIRECT_URL` to the Supabase session pooler on port `5432`. Use `npm ci`, confirm the target with `npm run db:status`, then run `npm run db:deploy`. The latest migration creates the private `RequestQuota` table for shared intake and lead limits. Apply migrations before publishing a deployment that uses them. Vercel builds generate Prisma Client without running migrations.
+2. Import the [GitHub repository](https://github.com/kevish-dev/token-headroom) into Vercel. Use the Next.js preset, repo root and `main` as the production branch. Leave the build at `npm run build` and keep Vercel's automatic system environment variables enabled. [GitHub import](https://vercel.com/docs/git/vercel-for-github)
+3. In **Settings → Environment Variables**, set the keys below for **Production**. Preview deployments that need working reports should use their own database and matching `APP_ORIGIN`.
+4. Deploy and check `/api/health` for HTTP 200. Load the example, calculate a report, and confirm the shared report and its `/preview` image open using the public HTTPS domain. If Groq and SMTP credentials are configured, submit one extraction and one report email to verify the live providers.
+
+| Production variable | Value |
+| --- | --- |
+| `DATABASE_URL` | Supabase shared transaction pooler on port `6543`. Example shape `postgresql://postgres.PROJECT_REF:ENCODED_PASSWORD@POOLER_HOST:6543/postgres?pgbouncer=true&sslmode=require`. [Supabase Prisma setup](https://supabase.com/docs/guides/database/prisma) |
+| `GROQ_API_KEY` | Optional server-only key for AI extraction. |
+| `INTAKE_DAILY_BUDGET_USD` | Optional cap for Groq reservations. Defaults to `0.25`. Set `0` to disable calls. |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_FROM` | Required for mail delivery. Use the relay's verified sender and a TLS submission port such as `587` or `465`. [SMTP on Vercel](https://vercel.com/kb/guide/sending-emails-from-an-application-on-vercel) |
+| `SMTP_USER`, `SMTP_PASSWORD` | Server-only credentials if the relay requires authentication. |
+| `APP_ORIGIN` | Optional canonical HTTPS origin. Defaults to the Vercel production domain. [System variables](https://vercel.com/docs/environment-variables/system-environment-variables) |
+
+Keep database and service keys server-side. Provider usage is subject to each service's plan and quotas.
 
 ## Run the checks
 
@@ -83,17 +100,17 @@ The snapshot stores the validated workload fields, complete quote, assumptions, 
 
 **Save report** keeps a copy on this device. **Share report** uses the UUID link for copy, LinkedIn, and X. Existing fragment links still open in the legacy reader. Anyone with a UUID link can see the quoted model names, workload metrics, and costs. Email, company details, and the original AI description are excluded. Public pages reuse the dashboard and request no search indexing.
 
-Set `APP_ORIGIN` to the public HTTPS origin for canonical URLs and social metadata. The Open Graph and X card image is generated from the saved totals by `/report/[id]/preview`. Local development defaults to `http://localhost:3000`.
+On Vercel, canonical URLs, report emails, and social metadata use the production domain. Set `APP_ORIGIN` to override it. The Open Graph and X card image is generated from the saved totals by `/report/[id]/preview`. Local development defaults to `http://localhost:3000`.
 
 Contact requests are stored in the private `Lead` table. The server derives their intent from the saved quote and stores the optional company, role and monthly spend band separately from the public report. Set `SMTP_HOST`, `SMTP_PORT`, and `SMTP_FROM` for transactional report delivery. Also set `SMTP_USER` and `SMTP_PASSWORD` if your relay requires authentication. Production uses TLS on port 465 or requires STARTTLS on other ports. A transient SMTP failure leaves the lead stored and offers a retry. The price-alert form records interest for follow-up.
 
-The lead route accepts at most 2 KiB of JSON, five requests per trusted IP per ten-minute window and 30 in total. Configure the same trusted reverse proxy as intake. Direct connections share one bucket. A report and email pair is stored once and a completed email send is reused. The limit is held in process memory and resets on restart.
+The lead route accepts at most 2 KiB of JSON, five requests per trusted IP per ten-minute window and 30 in total. Vercel shares the limits across functions through PostgreSQL. A standalone server uses the same trusted proxy setting as intake and holds its limits in memory. A report and email pair is stored once and a completed email send is reused.
 
 ## Decisions
 
 1. **Deterministic pricing.** Decimal.js and the bundled registry make results reproducible. Updating rates requires a deliberate registry change.
 2. **Optional AI.** Groq only structures descriptions. Review adds one step and keeps missing usage details explicit.
-3. **One VPS process.** Next.js, Prisma, and a reverse proxy keep the deployment small. A multi-instance deployment would require shared quotas.
+3. **Managed Next.js hosting.** Vercel handles HTTPS and function instances. Supabase stores snapshots, leads, and shared quotas.
 4. **Immutable snapshots.** Public UUID links preserve old estimates and simplify sharing. Recipients with the link can read the quoted figures.
 5. **Private contact storage.** A separate table and SMTP let users receive the quote without exposing personal data in the report. Delivery depends on the configured relay.
 

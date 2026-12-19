@@ -11,7 +11,11 @@ export function getDb() {
 
   database.tokenHeadroomDb ??= new PrismaClient({
     adapter: new PrismaPg(
-      { connectionString: withSupabaseTls(connectionString, "pg").toString(), connectionTimeoutMillis: 3_000 },
+      {
+        connectionString: withSupabaseTls(connectionString, "pg").toString(),
+        connectionTimeoutMillis: 3_000,
+        ...(process.env.VERCEL === "1" && { max: 2, idleTimeoutMillis: 5_000 }),
+      },
       { schema: databaseSchema },
     ),
   });
